@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.nacos;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.server.config.EnvironmentProperties;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
  * 需要内容时再调用 get-nacos-config。
  */
 @Component
+@PlatformTool
 public class GetConfigList extends AbstractNacosTool {
 
     @Tool(

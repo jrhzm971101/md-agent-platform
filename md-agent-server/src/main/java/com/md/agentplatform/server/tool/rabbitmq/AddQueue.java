@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.rabbitmq;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.server.config.EnvironmentProperties;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
@@ -17,6 +18,7 @@ import java.util.Map;
  * url / 鉴权 / vhost 由 {@code environment} 从环境目录解析，其余队列配置由方法参数传入。
  */
 @Component
+@PlatformTool
 public class AddQueue extends AbstractRabbitMqTool {
 
     @Tool(

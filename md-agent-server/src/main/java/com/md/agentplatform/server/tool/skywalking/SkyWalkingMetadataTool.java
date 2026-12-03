@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.skywalking;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -34,6 +35,7 @@ import java.util.Set;
  * </ul>
  */
 @Component
+@PlatformTool
 public class SkyWalkingMetadataTool {
 
     private static final Logger log = LoggerFactory.getLogger(SkyWalkingMetadataTool.class);

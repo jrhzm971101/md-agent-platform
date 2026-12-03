@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.rag;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.server.service.IntelligentRetrievalService;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
+@PlatformTool
 public class RagIntelligentRetrievalTool {
 
     @Autowired

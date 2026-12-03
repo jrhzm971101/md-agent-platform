@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.workday;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.md.agentplatform.server.tools.DateUtils;
@@ -23,6 +24,7 @@ import java.util.List;
  * 都会让星期推断出错，而模型无法自行发现这类错误。
  */
 @Component
+@PlatformTool
 public class WorkdayQueryTool {
 
     private static final Logger logger = LoggerFactory.getLogger(WorkdayQueryTool.class);

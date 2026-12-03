@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.skywalking;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -34,6 +35,7 @@ import java.util.Set;
  * 查完整调用链。参数默认值对应 prod::open-api 的 /customers/{encryptPhone}。
  */
 @Component
+@PlatformTool
 public class SkyWalkingTracesTool {
 
     private static final Logger log = LoggerFactory.getLogger(SkyWalkingTracesTool.class);

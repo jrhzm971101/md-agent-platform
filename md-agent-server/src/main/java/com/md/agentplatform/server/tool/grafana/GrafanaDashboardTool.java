@@ -1,5 +1,7 @@
 package com.md.agentplatform.server.tool.grafana;
 
+import com.md.agentplatform.server.agent.PlatformTool;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
@@ -24,6 +26,7 @@ import java.util.Set;
  * 只读，不修改看板。
  */
 @Component
+@PlatformTool
 public class GrafanaDashboardTool {
 
     private static final Logger log = LoggerFactory.getLogger(GrafanaDashboardTool.class);

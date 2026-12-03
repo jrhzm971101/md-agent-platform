@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.sql;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.md.agentplatform.server.util.JsonUtil;
@@ -21,6 +22,7 @@ import java.util.regex.Pattern;
  * 自动对无 LIMIT 的查询追加 LIMIT 200，防止大结果集导致 OOM。
  */
 @Component
+@PlatformTool
 public class SqlQueryTool {
 
     private static final Logger log = LoggerFactory.getLogger(SqlQueryTool.class);

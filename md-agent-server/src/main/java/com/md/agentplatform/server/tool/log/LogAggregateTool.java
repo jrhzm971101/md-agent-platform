@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.log;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.model.rsp.OpenObserveSearchRsp;
 import com.md.agentplatform.server.service.OpenObserveService;
 import io.agentscope.core.tool.Tool;
@@ -16,6 +17,7 @@ import java.util.Map;
  * 日志时序聚合工具 —— 调用 OpenObserveService.aggregate()，内部使用 histogram SQL。
  */
 @Component
+@PlatformTool
 public class LogAggregateTool {
 
     private static final Logger logger = LoggerFactory.getLogger(LogAggregateTool.class);

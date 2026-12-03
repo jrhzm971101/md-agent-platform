@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -27,6 +28,7 @@ import java.util.List;
  * 单次提交的行数优先用提交对象里的 {@code stats}（服务端统计，含二进制约行）。
  */
 @Component
+@PlatformTool
 public class GitlabCommitDiff extends AbstractGitlabTool {
 
     private static final String TOOL = "gitlab-commit-diff";

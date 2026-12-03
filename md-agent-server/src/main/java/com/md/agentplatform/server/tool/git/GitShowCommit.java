@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -19,6 +20,7 @@ import java.util.List;
  * Git 单次提交详情工具 —— 通过 GitLab API 查看提交元信息与文件改动清单。
  */
 @Component
+@PlatformTool
 public class GitShowCommit extends AbstractGitlabTool {
 
     private static final int DEFAULT_MAX_FILES = 200;

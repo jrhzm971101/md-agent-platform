@@ -195,6 +195,7 @@ public class AgentDefinitionResolver {
         def.setEnableTaskList(rt.getEnableTaskList());
         def.setEnablePendingToolRecovery(rt.getEnablePendingToolRecovery());
         def.setConflictPolicy(rt.getConflictPolicy());
+        def.setPermissionMode(rt.getPermissionMode());
         // REACT 专有的技能策略：2026-09-22 从 workspace 行迁到 runtime 行。
         // 迁移理由见 AgentRuntimeEntity 的类注释 —— 核心是"让 md_agent_workspace 保持纯 HARNESS"。
         def.setDynamicSkillsEnabled(rt.getDynamicSkillsEnabled());

@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.lark;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.model.agent.tool.CreateDocRequest;
 import com.md.agentplatform.model.agent.tool.CreateDocRsp;
 import com.md.agentplatform.server.service.LarkOperationService;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
  * 飞书文档创建工具（多 Bot 感知）。
  */
 @Component
+@PlatformTool
 public class LarkCreateDocTool {
 
     private static final Logger logger = LoggerFactory.getLogger(LarkCreateDocTool.class);

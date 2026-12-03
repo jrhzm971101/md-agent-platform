@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.container;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.md.agentplatform.server.config.EnvironmentProperties;
@@ -26,6 +27,7 @@ import org.springframework.web.client.RestTemplate;
  * 支持的计算组件在 {@link ComputeComponent} 枚举中全量写死，组件名称通过 {@code resource} 参数动态指定。
  */
 @Component
+@PlatformTool
 public class GetComputeComponentList {
 
     private static final Logger log = LoggerFactory.getLogger(GetComputeComponentList.class);

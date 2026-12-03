@@ -1,5 +1,7 @@
 package com.md.agentplatform.server.tool.grafana;
 
+import com.md.agentplatform.server.agent.PlatformTool;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -35,6 +37,7 @@ import java.util.Map;
  * 只读，不写数据。
  */
 @Component
+@PlatformTool
 public class GrafanaQueryTool {
 
     private static final Logger log = LoggerFactory.getLogger(GrafanaQueryTool.class);

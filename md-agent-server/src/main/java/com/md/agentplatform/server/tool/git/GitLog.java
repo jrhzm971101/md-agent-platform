@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -25,6 +26,7 @@ import java.util.Locale;
  * 不再依赖本地 clone 历史，任意分支/标签均可直接查询。
  */
 @Component
+@PlatformTool
 public class GitLog extends AbstractGitlabTool {
 
     private static final int DEFAULT_MAX_COUNT = 50;

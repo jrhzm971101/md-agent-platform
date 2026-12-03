@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.log;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.model.rsp.OpenObserveSearchRsp;
 import com.md.agentplatform.server.service.OpenObserveService;
 import io.agentscope.core.tool.Tool;
@@ -15,6 +16,7 @@ import java.util.Map;
  * 日志上下文查询工具 —— 调用 OpenObserve /_around 接口。
  */
 @Component
+@PlatformTool
 public class LogAroundTool {
 
     private static final Logger logger = LoggerFactory.getLogger(LogAroundTool.class);

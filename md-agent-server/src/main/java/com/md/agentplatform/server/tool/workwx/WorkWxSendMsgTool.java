@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.workwx;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.server.service.WorkWxReplyService;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
@@ -16,6 +17,7 @@ import java.time.format.DateTimeFormatter;
  * 通过指定 Bot 的智能机器人 WebSocket 长连接发送 markdown 消息到指定会话。
  */
 @Component
+@PlatformTool
 public class WorkWxSendMsgTool {
 
     private static final Logger logger = LoggerFactory.getLogger(WorkWxSendMsgTool.class);

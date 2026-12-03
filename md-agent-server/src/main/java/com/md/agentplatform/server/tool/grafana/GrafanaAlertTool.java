@@ -1,5 +1,7 @@
 package com.md.agentplatform.server.tool.grafana;
 
+import com.md.agentplatform.server.agent.PlatformTool;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agentscope.core.tool.Tool;
@@ -31,6 +33,7 @@ import java.util.Map;
  * 只读，不创建/修改/静默告警。
  */
 @Component
+@PlatformTool
 public class GrafanaAlertTool {
 
     private static final Logger log = LoggerFactory.getLogger(GrafanaAlertTool.class);

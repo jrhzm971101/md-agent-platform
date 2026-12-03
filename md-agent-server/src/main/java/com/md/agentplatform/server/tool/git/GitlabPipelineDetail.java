@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.md.agentplatform.server.util.JsonUtil;
 import io.agentscope.core.tool.Tool;
@@ -17,6 +18,7 @@ import java.time.ZoneId;
  * 本项目约定镜像版本号与流水线号一致，因此 image 的 tag 可直接解析为 pipeline id。
  */
 @Component
+@PlatformTool
 public class GitlabPipelineDetail extends AbstractGitlabTool {
 
     private static final String TOOL = "gitlab-pipeline-detail";

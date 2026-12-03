@@ -138,4 +138,7 @@ public class AgentRuntimeEntity {
 
     @TableField(value = "permission", typeHandler = JacksonTypeHandler.class)
     private Map<String, Object> permission;
+
+    /** 运行期权限默认模式；规则仍然优先于 mode 的放行默认值。 */
+    private String permissionMode;
 }

@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,7 @@ import java.nio.file.Path;
  * 物化到 gitlab.base-dir 下的独立目录。目录中没有 .git，但完整保留源码文件结构。
  */
 @Component
+@PlatformTool
 public class GitClone extends AbstractGitTool {
 
     @Autowired

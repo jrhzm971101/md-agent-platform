@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.xxljob;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.md.agentplatform.server.config.XxlJobProperties;
 import io.agentscope.core.tool.Tool;
@@ -17,6 +18,7 @@ import org.springframework.util.MultiValueMap;
  * 按执行器（jobGroup）查询已注册的定时任务列表。
  */
 @Component
+@PlatformTool
 public class SelectJobByExecutor extends AbstractXxlJobTool {
 
     /**

@@ -3,18 +3,19 @@ package com.md.agentplatform.server.agent;
 import com.md.agentplatform.server.agent.middleware.AgentRunTraceMiddleware;
 import com.md.agentplatform.server.config.AgentPlatformProperties;
 import com.md.agentplatform.server.model.DbModelFactory;
+import com.md.agentplatform.server.permission.CompiledAgentPermission;
+import com.md.agentplatform.server.permission.RuleContextCompiler;
 import com.md.agentplatform.server.trace.AgentTraceRun;
 import com.md.agentplatform.server.toolgroup.ToolGroupSpec;
 import io.agentscope.core.ReActAgent;
 import io.agentscope.core.agent.Agent;
 import io.agentscope.core.middleware.MiddlewareBase;
-import io.agentscope.core.permission.PermissionContextState;
-import io.agentscope.core.permission.PermissionMode;
 import io.agentscope.core.skill.AgentSkill;
 import io.agentscope.core.skill.repository.AgentSkillRepository;
 import io.agentscope.core.state.AgentStateStore;
 import io.agentscope.core.state.ConflictPolicy;
 import io.agentscope.core.tool.Toolkit;
+import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.mcp.McpClientWrapper;
 import io.agentscope.extensions.mysql.state.MysqlAgentStateStore;
 import io.agentscope.harness.agent.HarnessAgent;
@@ -95,6 +96,10 @@ public class ConfigurableAgentBuilder {
     /** 工具目录：把工具组成员从 Spring bean 名映射成模型侧 @Tool 名。 */
     @Autowired
     private ToolCatalog toolCatalog;
+
+    /** 将数据库 PermissionRule 编译为 AgentScope 权限上下文。 */
+    @Autowired
+    private RuleContextCompiler permissionCompiler;
 
     /** MCP 工厂：按名从控制面表（{@code md_mcp_server}）解析端点并建链。 */
     @Autowired
@@ -212,10 +217,12 @@ public class ConfigurableAgentBuilder {
 
     private Agent buildReact(AgentDefinition def) {
         validateTools(def);
+        CompiledAgentPermission permission = permissionCompiler.compile(def);
         ReActAgent.Builder builder = ReActAgent.builder()
                 .name(def.getName())
                 .model(modelFactory.resolve(def.getModelRef()))
-                .toolkit(buildToolkit(def));
+                .toolkit(buildToolkit(def, permission))
+                .permissionContext(permission.context());
 
         if (notBlank(def.getDescription())) {
             builder.description(def.getDescription());
@@ -237,17 +244,19 @@ public class ConfigurableAgentBuilder {
 
     private Agent buildHarness(AgentDefinition def, Function<String, Agent> subAgentResolver) {
         validateTools(def);
+        CompiledAgentPermission permission = permissionCompiler.compile(def);
         HarnessAgent.Builder builder = HarnessAgent.builder()
                 .name(def.getName())
                 .workspace(Path.of(platformProperties.getWorkspaceRoot(), resolveHarnessWorkspace(def)))
-                .model(modelFactory.resolve(def.getModelRef()));
+                .model(modelFactory.resolve(def.getModelRef()))
+                .permissionContext(permission.context());
 
         applyFilesystem(builder, def);
         applySkillSourcePolicy(builder, def);
 
         // 工具 bean / MCP 任一非空才显式给 toolkit：空 toolkit 会冲掉 harness 框架默认工具集
         if (hasToolkit(def)) {
-            builder.toolkit(buildToolkit(def));
+            builder.toolkit(buildToolkit(def, permission));
         }
         if (notBlank(def.getDescription())) {
             builder.description(def.getDescription());
@@ -482,7 +491,6 @@ public class ConfigurableAgentBuilder {
         if (notBlank(def.getConflictPolicy())) {
             builder.conflictPolicy(ConflictPolicy.valueOf(def.getConflictPolicy().trim().toUpperCase()));
         }
-        builder.permissionContext(PermissionContextState.builder().mode(PermissionMode.BYPASS).build());
     }
 
     private void applyTuning(HarnessAgent.Builder builder, AgentDefinition def) {
@@ -913,10 +921,26 @@ public class ConfigurableAgentBuilder {
     }
 
     /** 工具集 = Spring 工具 bean + MCP 远端工具（MCP 名与 skills 同源，按名解析）。 */
-    private Toolkit buildToolkit(AgentDefinition def) {
+    Toolkit buildToolkit(AgentDefinition def, CompiledAgentPermission permission) {
         Toolkit toolkit = new Toolkit();
+        Toolkit discovered = new Toolkit();
+        Map<String, List<ToolMeta>> toolsByBean = toolCatalog.groupedByBeanName();
         for (String name : def.getTools()) {
-            toolkit.registerTool(getBean(name, Object.class));
+            discovered.registerTool(getBean(name, Object.class));
+        }
+        for (String beanName : def.getTools()) {
+            for (ToolMeta meta : toolsByBean.getOrDefault(beanName, List.of())) {
+                AgentTool delegate = discovered.getTool(meta.name());
+                if (delegate == null) {
+                    continue;
+                }
+                List<String> parameterRules =
+                        permission.parameterRuleContents().getOrDefault(meta.name(), List.of());
+                toolkit.registerAgentTool(
+                        parameterRules.isEmpty() || meta.kind() == ToolDefinitionKind.AGENT_TOOL
+                        ? delegate
+                        : new PermissionAwareTool(delegate));
+            }
         }
         registerMcpClients(toolkit, resolveMcpBindings(def));
         registerSkillToolGroups(toolkit, def);
@@ -936,7 +960,7 @@ public class ConfigurableAgentBuilder {
         if (def.getToolGroups().isEmpty()) {
             return;
         }
-        Map<String, ToolMeta> catalog = toolCatalog.byBeanName();
+        Map<String, List<ToolMeta>> catalog = toolCatalog.groupedByBeanName();
         Set<String> directBeans = new HashSet<>(def.getDirectTools());
         for (ToolGroupSpec group : def.getToolGroups()) {
             if (notBlank(group.skillName())) {
@@ -945,8 +969,7 @@ public class ConfigurableAgentBuilder {
                     if (directBeans.contains(beanName)) {
                         continue;
                     }
-                    ToolMeta meta = catalog.get(beanName);
-                    if (meta != null) {
+                    for (ToolMeta meta : catalog.getOrDefault(beanName, List.of())) {
                         runtimeToolNames.add(meta.name());
                     }
                 }

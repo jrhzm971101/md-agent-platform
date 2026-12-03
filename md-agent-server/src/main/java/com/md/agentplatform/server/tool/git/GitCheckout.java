@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
  * gitlab.base-dir/<alias>/<branch>。因此多个分支天然是不同目录，可并行分析。
  */
 @Component
+@PlatformTool
 public class GitCheckout extends AbstractGitTool {
 
     @Autowired

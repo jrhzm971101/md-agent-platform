@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.workwx;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.md.agentplatform.server.config.WeComWebhookProperties;
@@ -45,6 +46,7 @@ import java.util.Locale;
  * </ul>
  */
 @Component
+@PlatformTool
 public class WorkWxWebhookSendTool {
 
     private static final Logger logger = LoggerFactory.getLogger(WorkWxWebhookSendTool.class);

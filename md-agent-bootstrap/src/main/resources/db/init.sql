@@ -246,6 +246,7 @@ CREATE TABLE IF NOT EXISTS `md_agent_runtime`
     `tool_execution_config`        JSON                  DEFAULT NULL COMMENT 'model.ExecutionConfig（工具侧并发/超时）',
     `retrieve_config`              JSON                  DEFAULT NULL COMMENT 'rag.model.RetrieveConfig',
     `permission`                   JSON                  DEFAULT NULL COMMENT 'permission.PermissionContextState / PermissionMode',
+    `permission_mode`              VARCHAR(24)  NOT NULL DEFAULT 'BYPASS' COMMENT 'DEFAULT | ACCEPT_EDITS | EXPLORE | BYPASS | DONT_ASK',
     PRIMARY KEY (`agent_name`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='控制面：Agent 运行时旋钮（两链共有调优 + REACT 专有项）';

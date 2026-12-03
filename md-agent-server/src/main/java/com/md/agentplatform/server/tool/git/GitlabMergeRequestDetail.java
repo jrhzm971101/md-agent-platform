@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -25,6 +26,7 @@ import java.util.Locale;
  * 11.5 的 {@code /changes} 不返回每个文件的增删行数，工具按 diff 文本自行统计。
  */
 @Component
+@PlatformTool
 public class GitlabMergeRequestDetail extends AbstractGitlabTool {
 
     private static final String TOOL = "gitlab-merge-request-detail";

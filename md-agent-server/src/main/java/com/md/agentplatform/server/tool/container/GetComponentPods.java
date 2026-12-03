@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.container;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.md.agentplatform.server.config.EnvironmentProperties;
@@ -28,6 +29,7 @@ import java.nio.charset.StandardCharsets;
  * limit / 组件名通过 ToolParam 传入。
  */
 @Component
+@PlatformTool
 public class GetComponentPods {
 
     private static final Logger log = LoggerFactory.getLogger(GetComponentPods.class);

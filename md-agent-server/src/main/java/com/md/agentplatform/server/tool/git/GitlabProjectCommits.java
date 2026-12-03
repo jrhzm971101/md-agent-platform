@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -37,6 +38,7 @@ import java.util.Map;
  * 不需要像事件接口那样做 ±1 天的 UTC 自然日换算。
  */
 @Component
+@PlatformTool
 public class GitlabProjectCommits extends AbstractGitlabTool {
 
     private static final String TOOL = "gitlab-project-commits";

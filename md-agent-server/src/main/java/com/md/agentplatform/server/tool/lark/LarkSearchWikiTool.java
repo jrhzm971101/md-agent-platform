@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.lark;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.model.rsp.SearchWikiRsp;
 import com.md.agentplatform.server.service.LarkOperationService;
 import io.agentscope.core.tool.Tool;
@@ -13,6 +14,7 @@ import java.util.List;
  * 飞书维基搜索工具（多 Bot 感知）。
  */
 @Component
+@PlatformTool
 public class LarkSearchWikiTool {
 
     @Autowired

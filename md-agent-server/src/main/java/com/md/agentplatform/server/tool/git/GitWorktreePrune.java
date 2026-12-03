@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
 import org.springframework.stereotype.Component;
@@ -10,6 +11,7 @@ import java.util.List;
  * API 工作区临时文件清理工具。
  */
 @Component
+@PlatformTool
 public class GitWorktreePrune extends AbstractWorktreeTool {
 
     @Tool(

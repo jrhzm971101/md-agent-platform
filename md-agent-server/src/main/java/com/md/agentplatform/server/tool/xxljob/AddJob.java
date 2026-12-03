@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.xxljob;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
@@ -16,6 +17,7 @@ import org.springframework.util.MultiValueMap;
  * 创建新的定时任务。
  */
 @Component
+@PlatformTool
 public class AddJob extends AbstractXxlJobTool {
 
     /**

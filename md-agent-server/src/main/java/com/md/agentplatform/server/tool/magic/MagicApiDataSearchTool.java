@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.magic;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.server.config.EnvironmentProperties;
 import com.md.agentplatform.server.config.EnvironmentRegistry;
 import io.agentscope.core.tool.Tool;
@@ -24,6 +25,7 @@ import java.util.Map;
  * <p>Magic API 网关地址通过 {@code environment} 参数从环境目录解析，不硬编码。
  */
 @Component
+@PlatformTool
 public class MagicApiDataSearchTool {
 
     private static final Logger logger = LoggerFactory.getLogger(MagicApiDataSearchTool.class);

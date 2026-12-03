@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.lark;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.server.service.LarkOperationService;
 import com.lark.oapi.service.docx.v1.model.ConvertDocumentRespBody;
 import com.lark.oapi.service.docx.v1.model.Table;
@@ -17,6 +18,7 @@ import java.util.Arrays;
  */
 @Slf4j
 @Component
+@PlatformTool
 public class LarkMdConvertAndWriteToDocTool {
 
     @Autowired

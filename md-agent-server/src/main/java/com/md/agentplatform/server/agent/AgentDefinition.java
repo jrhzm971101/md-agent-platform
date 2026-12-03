@@ -119,6 +119,9 @@ public class AgentDefinition {
     /** 状态冲突策略：OVERWRITE | FAIL | APPEND_MERGE（仅 REACT builder 支持）。 */
     private String conflictPolicy;
 
+    /** 权限默认模式：DEFAULT | ACCEPT_EDITS | EXPLORE | BYPASS | DONT_ASK。 */
+    private String permissionMode;
+
 
     private Integer maxIters;
     private Integer maxRetries;

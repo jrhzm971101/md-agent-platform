@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.rabbitmq;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.md.agentplatform.server.config.EnvironmentProperties;
 import io.agentscope.core.tool.Tool;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
  * url / 鉴权 / vhost 由 {@code environment} 从环境目录解析，resource / 名称 / 分页等由方法参数传入。
  */
 @Component
+@PlatformTool
 public class GetMqResourceList extends AbstractRabbitMqTool {
 
     @Tool(

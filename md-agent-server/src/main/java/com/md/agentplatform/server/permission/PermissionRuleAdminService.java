@@ -172,6 +172,12 @@ public class PermissionRuleAdminService {
                 .anyMatch(target -> TARGET_TOOL_GROUP.equals(target.getTargetType()));
         if (hasGroupTarget && ruleContent != null) {
             problems.add("包含 ToolGroup 目标的规则不能配置 rule-content；参数规则请只绑定 Tool");
+        } else if (ruleContent != null) {
+            try {
+                RuleContentMatcher.validate(ruleContent);
+            } catch (IllegalArgumentException e) {
+                problems.add(e.getMessage());
+            }
         }
         if (!problems.isEmpty()) {
             throw new ControlPlaneValidationException(problems);

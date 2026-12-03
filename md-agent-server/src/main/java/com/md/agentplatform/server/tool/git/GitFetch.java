@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.md.agentplatform.server.util.JsonUtil;
@@ -18,6 +19,7 @@ import java.util.List;
  * 查询远程分支、标签及其最新 commit，便于 Agent 在创建快照前确认版本。
  */
 @Component
+@PlatformTool
 public class GitFetch extends AbstractGitlabTool {
 
     @Autowired

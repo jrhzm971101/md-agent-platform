@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.mysql;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.md.agentplatform.server.config.EnvironmentProperties;
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Component;
  * </ul>
  */
 @Component("mysqlTool")
+@PlatformTool
 public class MySqlTool {
 
     private static final Logger logger = LoggerFactory.getLogger(MySqlTool.class);

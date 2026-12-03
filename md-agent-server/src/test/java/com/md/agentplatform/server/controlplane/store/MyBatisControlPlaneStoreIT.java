@@ -955,7 +955,8 @@ class MyBatisControlPlaneStoreIT {
                     "channel-schema.sql",
                     "workflow-schema.sql",
                     "tool-group-schema-upgrade-2026-12-03.sql",
-                    "permission-rule-schema-upgrade-2026-12-03.sql")) {
+                    "permission-rule-schema-upgrade-2026-12-03.sql",
+                    "runtime-permission-mode-upgrade-2026-12-03.sql")) {
                 Path schema = Path.of("..", "md-agent-bootstrap", "src", "main", "resources", "db",
                         script).toAbsolutePath().normalize();
                 assertTrue(Files.exists(schema), "找不到建表脚本，期望路径: " + schema);

@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -33,6 +34,7 @@ import java.util.Set;
  * 再按 {@code merged_at} 在本地精确过滤，避免把"当天改过但没合并"的 MR 算进来。
  */
 @Component
+@PlatformTool
 public class GitlabMergeRequests extends AbstractGitlabTool {
 
     private static final String TOOL = "gitlab-merge-requests";

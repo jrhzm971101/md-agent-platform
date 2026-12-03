@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
  * 变化则重新下载 archive 并原子替换，不会产生 merge/rebase 冲突。
  */
 @Component
+@PlatformTool
 public class GitPull extends AbstractGitTool {
 
     @Autowired

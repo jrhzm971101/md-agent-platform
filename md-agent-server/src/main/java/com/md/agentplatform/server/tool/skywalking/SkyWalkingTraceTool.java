@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.skywalking;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -31,6 +32,7 @@ import java.util.stream.Collectors;
  * 「时间线 + 慢 span + 外部调用 + SQL 汇总 + 错误详情」文本，便于模型直接做耗时分析。
  */
 @Component
+@PlatformTool
 public class SkyWalkingTraceTool {
 
     private static final Logger log = LoggerFactory.getLogger(SkyWalkingTraceTool.class);

@@ -110,6 +110,8 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
 
     /** 合法的 agent 类型。这里写字面量而不是引用 {@code AgentDefinition.Type}，是为了不让存储层依赖装配层的类。 */
     private static final Set<String> AGENT_TYPES = Set.of("REACT", "HARNESS");
+    private static final Set<String> PERMISSION_MODES =
+            Set.of("DEFAULT", "ACCEPT_EDITS", "EXPLORE", "BYPASS", "DONT_ASK");
 
     /** 合法的 MCP 传输方式，对齐官方 {@code McpServerConfig}。stdio 可存但运行期拒绝，详见 DDL 注释。 */
     private static final Set<String> MCP_TRANSPORTS = Set.of("streamable", "sse", "stdio");
@@ -587,6 +589,22 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
                     // 停用的 MCP 不该被新引用：装配期会跳过它并告警，
                     // 用户以为挂上了、实际没挂，这种"静默失效"必须在保存时就拦住。
                     problems.add("MCP 已停用: " + mcp);
+                }
+            }
+        }
+
+        AgentRuntimeEntity runtime = bundle.getRuntime();
+        if (runtime != null) {
+            String mode = runtime.getPermissionMode();
+            if (isBlank(mode)) {
+                // 兼容旧快照和旧页面：未配置时保持平台此前的行为。
+                runtime.setPermissionMode("BYPASS");
+            } else {
+                String normalized = mode.trim().toUpperCase(Locale.ROOT);
+                if (!PERMISSION_MODES.contains(normalized)) {
+                    problems.add("permission-mode 非法，可选值: " + PERMISSION_MODES);
+                } else {
+                    runtime.setPermissionMode(normalized);
                 }
             }
         }

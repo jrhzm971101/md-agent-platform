@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
 import org.springframework.stereotype.Component;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
  * 每条分支使用独立目录，天然支持并行分析。
  */
 @Component
+@PlatformTool
 public class GitWorktreeAdd extends AbstractWorktreeTool {
 
     @Tool(

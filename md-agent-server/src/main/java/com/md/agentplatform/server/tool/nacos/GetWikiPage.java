@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.nacos;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.md.agentplatform.server.config.ConfluenceProperties;
@@ -24,6 +25,7 @@ import java.util.Base64;
  * Confluence Wiki 页面查询工具 —— 按页面 ID 查询页面内容，返回去除 HTML 标签后的纯文本。
  */
 @Component
+@PlatformTool
 public class GetWikiPage {
 
     private static final Logger logger = LoggerFactory.getLogger(GetWikiPage.class);

@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.xxljob;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.server.config.EnvironmentProperties;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
@@ -18,6 +19,7 @@ import java.util.List;
  * XXL_JOB_LOGIN_IDENTITY 登录态 payload，供其它 XXL-JOB 工具作为 loginIdentity 复用。
  */
 @Component
+@PlatformTool
 public class Login extends AbstractXxlJobTool {
 
     /** XXL-JOB Admin 控制台 login 接口相对路径 */

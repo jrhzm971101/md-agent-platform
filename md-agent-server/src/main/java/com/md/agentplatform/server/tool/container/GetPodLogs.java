@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.container;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.md.agentplatform.server.config.EnvironmentProperties;
@@ -24,6 +25,7 @@ import org.springframework.web.client.RestTemplate;
  * pod 名称 / 容器名 / tailLines / timestamps 通过 ToolParam 传入。
  */
 @Component
+@PlatformTool
 public class GetPodLogs {
 
     private static final Logger log = LoggerFactory.getLogger(GetPodLogs.class);

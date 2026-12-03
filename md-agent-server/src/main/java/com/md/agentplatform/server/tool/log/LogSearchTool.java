@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.log;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.md.agentplatform.model.req.OpenObserveSearchReq;
 import com.md.agentplatform.model.rsp.OpenObserveSearchRsp;
 import com.md.agentplatform.server.service.OpenObserveService;
@@ -19,6 +20,7 @@ import java.util.Map;
  * 日志关键字搜索工具 —— 调用 OpenObserve /_search 接口检索日志。
  */
 @Component
+@PlatformTool
 public class LogSearchTool {
 
     private static final Logger logger = LoggerFactory.getLogger(LogSearchTool.class);

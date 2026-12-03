@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.ninedata;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.md.agentplatform.server.config.EnvironmentProperties;
@@ -35,6 +36,7 @@ import java.util.regex.Pattern;
  * （后续如需，再按同样的方式补 {@code ninedata-sql-task-*} 工具）。
  */
 @Component
+@PlatformTool
 public class NineDataTool {
 
     private static final Logger logger = LoggerFactory.getLogger(NineDataTool.class);

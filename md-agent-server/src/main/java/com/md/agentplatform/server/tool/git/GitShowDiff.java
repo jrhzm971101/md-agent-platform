@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
@@ -13,6 +14,7 @@ import java.util.List;
  * Git 提交 diff 工具 —— 通过 GitLab API 获取文件改动并拼装为标准 unified diff 文本。
  */
 @Component
+@PlatformTool
 public class GitShowDiff extends AbstractGitlabTool {
 
     private static final int DEFAULT_CONTEXT = 3;

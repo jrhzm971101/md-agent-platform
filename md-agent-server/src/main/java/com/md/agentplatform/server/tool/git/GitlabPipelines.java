@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.md.agentplatform.server.util.JsonUtil;
@@ -18,6 +19,7 @@ import java.util.List;
  * <p>支持按分支 ref、commit SHA、状态、触发人过滤，用于在不知道 pipeline id 时定位流水线。
  */
 @Component
+@PlatformTool
 public class GitlabPipelines extends AbstractGitlabTool {
 
     private static final String TOOL = "gitlab-pipelines";

@@ -1,5 +1,6 @@
 package com.md.agentplatform.server.tool.git;
 
+import com.md.agentplatform.server.agent.PlatformTool;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,7 @@ import org.springframework.web.client.HttpStatusCodeException;
  * 因此本地代码与流水线构建的提交完全一致，不会受分支 HEAD 已前进的影响。
  */
 @Component
+@PlatformTool
 public class GitPipelineCheckout extends AbstractGitlabTool {
 
     private static final String TOOL = "git-pipeline-checkout";
