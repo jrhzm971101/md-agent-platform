@@ -10,11 +10,12 @@
 --   2) 执行本脚本：
 --        mysql -h <host> -P <port> -u <user> -p md-agent-platform < init.sql
 --
--- 包含 29 张业务表：
+-- 包含 31 张业务表：
 --   控制面 11 张  md_agent / md_agent_ref / md_agent_runtime / md_agent_memory /
 --                 md_agent_workspace / md_agent_sub_agent / md_prompt / md_mcp_server /
 --                 md_skill_meta / md_resource_version / md_model
 --   工具组 3 张  md_tool_group / md_tool_group_member / md_agent_tool_group
+--   权限规则 2 张  md_permission_rule / md_permission_rule_target
 --   渠道    3 张  md_channel / md_channel_binding / md_gateway
 --   链路    2 张  md_agent_run / md_agent_run_event
 --   工作流  4 张  md_workflow / md_workflow_node_ref / md_workflow_run / md_workflow_run_node
@@ -169,6 +170,38 @@ CREATE TABLE IF NOT EXISTS `md_agent_tool_group`
     KEY `idx_group` (`group_key`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='Agent 授权：Agent 与工具组多对多绑定';
+
+-- ---------- 2.2 权限规则：规则本身不保存 target ----------
+CREATE TABLE IF NOT EXISTS `md_permission_rule`
+(
+    `rule_key`      VARCHAR(128) NOT NULL COMMENT '稳定规则键；创建后不可修改',
+    `display_name`  VARCHAR(255) NOT NULL COMMENT '展示名',
+    `description`   VARCHAR(1024)         DEFAULT NULL COMMENT '规则用途说明',
+    `behavior`      VARCHAR(16)  NOT NULL COMMENT 'ALLOW | ASK | DENY',
+    `rule_content`  TEXT                  DEFAULT NULL COMMENT '参数匹配表达式；ToolGroup 级规则必须为空',
+    `enabled`       TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '停用规则不参与权限计算',
+    `version`       INT          NOT NULL DEFAULT 1 COMMENT '内容版本，每次保存递增',
+    `created_at_ms` BIGINT       NOT NULL,
+    `updated_at_ms` BIGINT       NOT NULL,
+    `created_by`    VARCHAR(64)           DEFAULT NULL,
+    `updated_by`    VARCHAR(64)           DEFAULT NULL,
+    PRIMARY KEY (`rule_key`),
+    KEY `idx_enabled` (`enabled`),
+    KEY `idx_updated` (`updated_at_ms`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='Agent 授权：工具调用权限规则';
+
+-- 一条规则可以作用于多个 Tool/ToolGroup。TOOL 的 target_key 用模型侧 @Tool 名，
+-- TOOL_GROUP 的 target_key 用 md_tool_group.group_key。
+CREATE TABLE IF NOT EXISTS `md_permission_rule_target`
+(
+    `rule_key`    VARCHAR(128) NOT NULL,
+    `target_type` VARCHAR(16)  NOT NULL COMMENT 'TOOL | TOOL_GROUP',
+    `target_key`  VARCHAR(128) NOT NULL,
+    PRIMARY KEY (`rule_key`, `target_type`, `target_key`),
+    KEY `idx_target` (`target_type`, `target_key`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='Agent 授权：规则与工具/工具组绑定';
 
 -- ---------- 3. agent 运行时表：通用旋钮 + 模型 ----------
 -- 覆盖 ReActAgent.Builder 与 HarnessAgent.Builder 的「共有部分」。

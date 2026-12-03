@@ -954,7 +954,8 @@ class MyBatisControlPlaneStoreIT {
                     "control-plane-schema.sql",
                     "channel-schema.sql",
                     "workflow-schema.sql",
-                    "tool-group-schema-upgrade-2026-12-03.sql")) {
+                    "tool-group-schema-upgrade-2026-12-03.sql",
+                    "permission-rule-schema-upgrade-2026-12-03.sql")) {
                 Path schema = Path.of("..", "md-agent-bootstrap", "src", "main", "resources", "db",
                         script).toAbsolutePath().normalize();
                 assertTrue(Files.exists(schema), "找不到建表脚本，期望路径: " + schema);
@@ -1030,6 +1031,8 @@ class MyBatisControlPlaneStoreIT {
             // 绑定先删：它没有外键约束，但先删子行读起来更符合直觉，也不会在中间态留下悬空绑定。
             statement.execute("DELETE FROM md_channel_binding WHERE channel_id LIKE '" + PREFIX + "%'");
             statement.execute("DELETE FROM md_channel WHERE channel_id LIKE '" + PREFIX + "%'");
+            statement.execute("DELETE FROM md_permission_rule_target WHERE rule_key LIKE '" + PREFIX + "%'");
+            statement.execute("DELETE FROM md_permission_rule WHERE rule_key LIKE '" + PREFIX + "%'");
             statement.execute("DELETE FROM md_resource_version WHERE resource_name LIKE '" + PREFIX + "%'");
         }
     }
