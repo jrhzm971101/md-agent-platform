@@ -28,8 +28,8 @@ import java.util.regex.Pattern;
 /**
  * PermissionRule 配置管理。
  *
- * <p>本阶段只负责规则与目标的持久化、校验和 CRUD；规则如何编译为 AgentScope
- * PermissionContextState 在下一阶段实现。
+ * <p>本类负责规则与目标的持久化、校验和 CRUD；事务提交后的 Agent 定向重载由
+ * {@link PermissionRuleReloadService} 负责，避免缓存实例继续使用旧 PermissionContext。
  */
 @Service
 public class PermissionRuleAdminService {

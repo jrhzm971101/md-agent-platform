@@ -11,6 +11,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -38,7 +40,8 @@ class RuleContextCompilerTest {
                 "write_group", "写操作", null, "write-skill",
                 List.of("directBean", "groupBean"))));
 
-        CompiledAgentPermission compiled = new RuleContextCompiler(rules, catalog).compile(definition);
+        RuleContextCompiler compiler = new RuleContextCompiler(rules, catalog);
+        CompiledAgentPermission compiled = compiler.compile(definition);
 
         assertEquals("DEFAULT", compiled.preview().permissionMode());
         assertEquals(2, compiled.preview().tools().size());
@@ -55,6 +58,9 @@ class RuleContextCompilerTest {
         assertTrue(compiled.context().getAskRules().containsKey("group_tool"));
         assertEquals(List.of("environment=prod"),
                 compiled.parameterRuleContents().get("direct_tool"));
+        assertNull(compiler.latestContext("compiler-test"));
+        compiler.publishRuntimeContext("compiler-test", compiled.context());
+        assertSame(compiled.context(), compiler.latestContext("compiler-test"));
     }
 
     @Test

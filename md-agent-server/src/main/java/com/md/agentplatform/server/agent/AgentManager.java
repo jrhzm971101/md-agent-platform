@@ -1,10 +1,13 @@
 package com.md.agentplatform.server.agent;
 
+import com.md.agentplatform.server.permission.RuleContextCompiler;
 import io.agentscope.core.ReActAgent;
 import io.agentscope.core.agent.Agent;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.event.AgentEvent;
 import io.agentscope.core.message.Msg;
+import io.agentscope.core.permission.PermissionContextState;
+import io.agentscope.core.state.AgentState;
 import io.agentscope.harness.agent.HarnessAgent;
 // 子 agent 执行形态的上下文键就定义在这里（CTX_FORCE_SYNC / CTX_FORCE_SYNC_TIMEOUT_SECONDS）。
 // 直接引用框架常量而不是抄字符串：抄一遍就多一个可能写错、且写错了不报错（只是静默不生效）的地方。
@@ -71,6 +74,10 @@ public class AgentManager {
     @Autowired
     private AgentDefinitionResolver definitionResolver;
 
+    /** 最近一次 Agent 装配生成的权限策略；用于同步已有会话里持久化的旧 PermissionContext。 */
+    @Autowired
+    private RuleContextCompiler permissionCompiler;
+
     @PostConstruct
     void init() {
         // 定义 / prompt / 技能 / MCP 全部来自控制面表。
@@ -117,6 +124,7 @@ public class AgentManager {
      * 运行时注册表不应该顺手替它做主 —— 否则会出现"运行时不在了、库里还在"这种半死状态。
      */
     public void unregister(String name) {
+        permissionCompiler.evict(name);
         subagentPolicies.remove(name);
         Agent agent = agents.remove(name);
         if (agent instanceof AutoCloseable c) {
@@ -225,6 +233,7 @@ public class AgentManager {
             throw new IllegalStateException("Agent 不存在: " + name);
         }
         applySubagentPolicy(name, ctx);
+        syncPermissionContext(name, a, ctx);
         if (a instanceof ReActAgent react) {
             return react.streamEvents(msgs, ctx);
         }
@@ -232,6 +241,35 @@ public class AgentManager {
             return harness.streamEvents(msgs, ctx);
         }
         throw new IllegalStateException("不支持的 agent 类型: " + a.getClass());
+    }
+
+    /**
+     * 把装配期的权限策略同步到本次会话。
+     *
+     * <p>ReAct 的 AgentState 会把 PermissionContext 随消息一起持久化，并在已有会话中优先使用
+     * 持久化值。仅重建 Agent 实例不会改写历史会话，因此规则变更后旧会话仍可能使用空的规则集。
+     * 这里在工具执行前比较上下文，只有不一致时才替换并持久化；相同上下文不产生额外写入。
+     */
+    void syncPermissionContext(String name, Agent agent, RuntimeContext ctx) {
+        PermissionContextState latest = permissionCompiler.latestContext(name);
+        if (latest == null) {
+            return;
+        }
+        ReActAgent react = agent instanceof HarnessAgent harness
+                ? harness.getDelegate()
+                : agent instanceof ReActAgent direct ? direct : null;
+        if (react == null) {
+            return;
+        }
+        AgentState state = react.getAgentState(ctx);
+        if (!latest.equals(state.getPermissionContext())) {
+            String userId = ctx == null ? null : ctx.getUserId();
+            String sessionId = ctx == null ? null : ctx.getSessionId();
+            react.replacePermissionContext(userId, sessionId, latest);
+            log.info("[Agent] {} 已同步会话权限上下文 user={} session={} mode={} askRules={} denyRules={}",
+                    name, userId, sessionId, latest.getMode(),
+                    latest.getAskRules().size(), latest.getDenyRules().size());
+        }
     }
 
     /**

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 将数据库 PermissionRule 编译为 AgentScope PermissionContextState。
@@ -33,6 +34,13 @@ public class RuleContextCompiler {
 
     private final PermissionRuleAdminService ruleService;
     private final ToolCatalog toolCatalog;
+    /**
+     * 每个 Agent 最近一次编译出的基础权限上下文。
+     *
+     * <p>ReAct 会把 PermissionContext 随会话状态持久化，已有会话再次加载时优先使用状态库中的旧值。
+     * 这里保留装配期结果，供每次调用前增量同步已有会话，避免规则变更后只有新会话生效。
+     */
+    private final Map<String, PermissionContextState> latestContexts = new ConcurrentHashMap<>();
 
     public RuleContextCompiler(PermissionRuleAdminService ruleService, ToolCatalog toolCatalog) {
         this.ruleService = ruleService;
@@ -99,6 +107,21 @@ public class RuleContextCompiler {
                 definition.getName(), mode, toolViews.size(),
                 state.getDenyRules().size(), state.getAskRules().size(), state.getAllowRules().size());
         return new CompiledAgentPermission(state, preview, immutableContents(parameterRuleContents));
+    }
+
+    /** Agent 装配成功后发布运行期上下文；预览编译不会调用本方法。 */
+    public void publishRuntimeContext(String agentName, PermissionContextState context) {
+        latestContexts.put(agentName, context);
+    }
+
+    /** 返回当前 Agent 最近一次装配得到的权限上下文；尚未装配时返回 null。 */
+    public PermissionContextState latestContext(String agentName) {
+        return latestContexts.get(agentName);
+    }
+
+    /** Agent 被移除时同步释放策略缓存。 */
+    public void evict(String agentName) {
+        latestContexts.remove(agentName);
     }
 
     private void applyDirectToolTarget(

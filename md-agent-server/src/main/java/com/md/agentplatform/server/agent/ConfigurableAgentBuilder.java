@@ -237,7 +237,9 @@ public class ConfigurableAgentBuilder {
         applyStateStore(builder, def);
         applyTuning(builder, def);
         applyTrace(builder);
-        return builder.build();
+        Agent agent = builder.build();
+        permissionCompiler.publishRuntimeContext(def.getName(), permission.context());
+        return agent;
     }
 
     // ==================== HARNESS ====================
@@ -274,7 +276,9 @@ public class ConfigurableAgentBuilder {
         for (String subAgentName : def.getSubAgents()) {
             builder.subagentFactory(subAgentName, subAgentResolver);
         }
-        return builder.build();
+        Agent agent = builder.build();
+        permissionCompiler.publishRuntimeContext(def.getName(), permission.context());
+        return agent;
     }
 
     // ==================== HARNESS 文件后端 ====================

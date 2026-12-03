@@ -63,6 +63,12 @@
 | 09-30 | [`2026-09-30_platform-switch-portal-and-chat-history.md`](2026-09-30_platform-switch-portal-and-chat-history.md) | 统一门户与对话历史 |
 | 09-30 | [`2026-09-30_workspace-storage-inventory.md`](2026-09-30_workspace-storage-inventory.md) | 工作区存储清点 |
 
+## 2026-12-03 · Agent 域授权
+
+| 日期 | 文档 | 主题 |
+| --- | --- | --- |
+| 12-03 | [`2026-12-03_agent-tool-permission-code-change-log.md`](2026-12-03_agent-tool-permission-code-change-log.md) | Agent 工具组、权限规则、运行期权限与确认审批开发日志 |
+
 ## 跨阶段资料
 
 - [`../agent-production-readiness.md`](../agent-production-readiness.md)：生产就绪检查清单
