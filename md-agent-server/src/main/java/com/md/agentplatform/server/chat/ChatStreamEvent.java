@@ -1,6 +1,7 @@
 package com.md.agentplatform.server.chat;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -18,6 +19,7 @@ import java.util.Map;
  *   <li>{@code delta}    —— 答案正文增量，前端按到达顺序拼接（不重排、不去重）</li>
  *   <li>{@code thinking} —— 思考增量，与答案分开走，页面上折叠或直接忽略</li>
  *   <li>{@code tool}     —— 工具调用的开始 / 结束，用来显示「正在做什么」</li>
+ *   <li>{@code confirm}  —— 工具调用等待当前用户确认</li>
  *   <li>{@code done}     —— 收口，带最终状态与耗时；正常与异常都会来这一帧</li>
  *   <li>{@code error}    —— 失败摘要，紧跟着仍然是 {@code done}</li>
  * </ul>
@@ -37,6 +39,8 @@ public record ChatStreamEvent(String type, Map<String, Object> data) {
     public static final String TYPE_THINKING = "thinking";
     /** 工具调用状态。 */
     public static final String TYPE_TOOL = "tool";
+    /** 工具调用等待用户确认。 */
+    public static final String TYPE_CONFIRM = "confirm";
     /** 收口。 */
     public static final String TYPE_DONE = "done";
     /** 失败。 */
@@ -51,6 +55,8 @@ public record ChatStreamEvent(String type, Map<String, Object> data) {
     public static final String STATUS_DONE = "DONE";
     /** 收口状态：异常结束。 */
     public static final String STATUS_ERROR = "ERROR";
+    /** 本轮暂停，等待用户确认工具调用。 */
+    public static final String STATUS_WAITING = "WAITING";
 
     /**
      * 首帧。
@@ -104,6 +110,20 @@ public record ChatStreamEvent(String type, Map<String, Object> data) {
         data.put("name", name);
         data.put("phase", phase);
         return new ChatStreamEvent(TYPE_TOOL, data);
+    }
+
+    /** 待确认工具调用；参数来自服务端保存的原始 ToolUseBlock。 */
+    public static ChatStreamEvent confirm(
+            String confirmationId,
+            String replyId,
+            List<Map<String, Object>> tools,
+            long expiresAtMs) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("confirmationId", confirmationId);
+        data.put("replyId", replyId);
+        data.put("tools", tools);
+        data.put("expiresAtMs", expiresAtMs);
+        return new ChatStreamEvent(TYPE_CONFIRM, data);
     }
 
     /** 收口。 */

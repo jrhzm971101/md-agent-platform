@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.md.agentplatform.server.chat.ChatStreamEvent;
 import com.md.agentplatform.server.chat.ChatStreamService;
+import com.md.agentplatform.server.chat.ToolConfirmationDecision;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -25,6 +27,7 @@ import java.util.Map;
  *
  * <ul>
  *   <li>POST /api/agents/{agentId}/chat   一次对话，SSE 流式返回</li>
+ *   <li>POST /api/agents/{agentId}/confirm 提交工具确认并恢复同一会话</li>
  * </ul>
  *
  * <h2>为什么是 POST 而不是 GET</h2>
@@ -96,6 +99,32 @@ public class AgentChatController {
         return ResponseEntity.ok(frames(agentId, request.message(), request.sessionId(), request.userId()));
     }
 
+    /** 提交当前用户确认，并恢复同一会话。 */
+    @PostMapping(value = "/{agentId}/confirm", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<?> confirm(
+            @PathVariable("agentId") String agentId,
+            @RequestBody ConfirmRequest request) {
+        if (request == null || request.confirmationId() == null || request.confirmationId().isBlank()) {
+            return error(HttpStatus.BAD_REQUEST, "confirmationId 不能为空");
+        }
+        if (request.sessionId() == null || request.sessionId().isBlank()) {
+            return error(HttpStatus.BAD_REQUEST, "sessionId 不能为空");
+        }
+        if (!chatStreamService.hasAgent(agentId)) {
+            return error(HttpStatus.NOT_FOUND, "agent 不存在或未装配: " + agentId);
+        }
+        try {
+            return ResponseEntity.ok(confirmFrames(
+                    agentId,
+                    request.confirmationId(),
+                    request.sessionId(),
+                    request.userId(),
+                    request.decisions()));
+        } catch (IllegalArgumentException e) {
+            return error(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
     /**
      * 错误响应：<b>必须带 body</b>。
      *
@@ -124,8 +153,27 @@ public class AgentChatController {
      * 直接 merge 出去连接就永远不会关（页面表现为"答完了但还在转圈"）。
      */
     Flux<ServerSentEvent<String>> frames(String agentId, String message, String sessionId, String userId) {
-        Flux<ServerSentEvent<String>> data =
-                chatStreamService.chat(agentId, message, sessionId, userId).map(this::toSse);
+        return withHeartbeat(chatStreamService.chat(agentId, message, sessionId, userId));
+    }
+
+    Flux<ServerSentEvent<String>> confirmFrames(
+            String agentId,
+            String confirmationId,
+            String sessionId,
+            String userId,
+            List<ToolDecision> decisions) {
+        List<ToolConfirmationDecision> mapped = decisions == null
+                ? List.of()
+                : decisions.stream()
+                        .map(item -> new ToolConfirmationDecision(
+                                item.toolCallId(), item.approved(), item.applyToolRule()))
+                        .toList();
+        return withHeartbeat(chatStreamService.confirm(
+                agentId, confirmationId, sessionId, userId, mapped));
+    }
+
+    private Flux<ServerSentEvent<String>> withHeartbeat(Flux<ChatStreamEvent> frames) {
+        Flux<ServerSentEvent<String>> data = frames.map(this::toSse);
         Flux<ServerSentEvent<String>> heartbeats = Flux.interval(Duration.ofMillis(heartbeatMs))
                 .map(tick -> ServerSentEvent.<String>builder().comment("keep-alive").build());
         return Flux.merge(data, heartbeats)
@@ -163,5 +211,15 @@ public class AgentChatController {
      * 所以换 userId 等于换一个人（另起一份记忆），不是"给同一个会话贴个标签"。
      */
     public record ChatRequest(String message, String sessionId, String userId) {
+    }
+
+    public record ToolDecision(String toolCallId, boolean approved, Boolean applyToolRule) {
+    }
+
+    public record ConfirmRequest(
+            String confirmationId,
+            String sessionId,
+            String userId,
+            List<ToolDecision> decisions) {
     }
 }

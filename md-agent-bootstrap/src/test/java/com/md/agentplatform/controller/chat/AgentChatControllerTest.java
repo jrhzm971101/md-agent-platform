@@ -107,6 +107,17 @@ class AgentChatControllerTest {
                 .jsonPath("$.error").value(org.hamcrest.Matchers.containsString("no-such-agent"));
     }
 
+    @Test
+    void confirmWithoutConfirmationIdIsBadRequest() {
+        client.post().uri("/api/agents/{agentId}/confirm", AGENT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("sessionId", "s-1", "decisions", List.of()))
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.error").isEqualTo("confirmationId 不能为空");
+    }
+
     // ==================================================================================
     // 帧序列：首帧 run、末帧 done、且一定会结束
     // ==================================================================================
@@ -208,5 +219,20 @@ class AgentChatControllerTest {
         assertThat(frame.data()).contains("\"text\":\"你好\"");
         // 不写 id：本接口不支持断点续传，写一个不处理的游标会让人以为可以续传
         assertThat(frame.id()).isNull();
+    }
+
+    @Test
+    void toSseSupportsConfirmFrame() {
+        ServerSentEvent<String> frame = controller.toSse(ChatStreamEvent.confirm(
+                "cfm-1",
+                "reply-1",
+                List.<Map<String, Object>>of(Map.of(
+                        "toolCallId", "call-1",
+                        "name", "delete_pod")),
+                System.currentTimeMillis() + 60_000));
+
+        assertThat(frame.event()).isEqualTo("confirm");
+        assertThat(frame.data()).contains("\"confirmationId\":\"cfm-1\"");
+        assertThat(frame.data()).contains("\"toolCallId\":\"call-1\"");
     }
 }

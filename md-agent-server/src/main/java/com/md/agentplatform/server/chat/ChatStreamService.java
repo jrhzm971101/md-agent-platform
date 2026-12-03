@@ -6,19 +6,29 @@ import com.md.agentplatform.server.trace.AgentTraceRun;
 import com.md.agentplatform.server.trace.TraceRunIdGenerator;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.event.AgentResultEvent;
+import io.agentscope.core.event.ConfirmResult;
+import io.agentscope.core.event.RequireUserConfirmEvent;
 import io.agentscope.core.event.TextBlockDeltaEvent;
 import io.agentscope.core.event.ThinkingBlockDeltaEvent;
 import io.agentscope.core.event.ToolCallStartEvent;
 import io.agentscope.core.event.ToolResultEndEvent;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
+import io.agentscope.core.message.ToolUseBlock;
+import io.agentscope.core.permission.PermissionBehavior;
+import io.agentscope.core.permission.PermissionRule;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -65,9 +75,17 @@ public class ChatStreamService {
     private static final int PATH_SEGMENT_MAX_LEN = 120;
 
     private final AgentManager agentManager;
+    private final PendingConfirmationStore confirmationStore;
 
+    /** 测试便捷构造：确认缓存只在该服务实例内有效。 */
     public ChatStreamService(AgentManager agentManager) {
+        this(agentManager, new PendingConfirmationStore());
+    }
+
+    @Autowired
+    public ChatStreamService(AgentManager agentManager, PendingConfirmationStore confirmationStore) {
         this.agentManager = agentManager;
+        this.confirmationStore = confirmationStore;
     }
 
     /** agent 是否已装配。控制器要在开始写响应体之前用它决定 404。 */
@@ -98,40 +116,103 @@ public class ChatStreamService {
         String sessionId = resolveSessionId(requestedSessionId);
         String userId = resolveUserId(requestedUserId);
 
+        List<Msg> msgs = List.of(Msg.builder().role(MsgRole.USER).textContent(message).build());
+        return execute(agentId, msgs, sessionId, userId);
+    }
+
+    /**
+     * 提交当前用户对一批工具调用的确认结果，并恢复同一会话。
+     *
+     * <p>工具参数不从请求体读取，而是从服务端的 {@link PendingConfirmationStore} 取回，
+     * 前端只能决定 allow / deny，不能篡改待执行参数。
+     */
+    public Flux<ChatStreamEvent> confirm(
+            String agentId,
+            String confirmationId,
+            String requestedSessionId,
+            String requestedUserId,
+            List<ToolConfirmationDecision> decisions) {
+        if (!hasAgent(agentId)) {
+            throw new IllegalStateException("Agent 不存在: " + agentId);
+        }
+        if (requestedSessionId == null || requestedSessionId.isBlank()) {
+            throw new IllegalArgumentException("sessionId 不能为空");
+        }
+        String sessionId = resolveSessionId(requestedSessionId);
+        String userId = resolveUserId(requestedUserId);
+        PendingConfirmation pending = confirmationStore.take(
+                confirmationId, agentId, sessionId, userId);
+
+        Map<String, ToolConfirmationDecision> decisionMap = new LinkedHashMap<>();
+        for (ToolConfirmationDecision decision : decisions == null ? List.<ToolConfirmationDecision>of() : decisions) {
+            if (decision == null || decision.toolCallId() == null || decision.toolCallId().isBlank()) {
+                throw new IllegalArgumentException("toolCallId 不能为空");
+            }
+            if (decisionMap.put(decision.toolCallId(), decision) != null) {
+                throw new IllegalArgumentException("toolCallId 重复: " + decision.toolCallId());
+            }
+        }
+        Set<String> expectedIds = new HashSet<>();
+        for (ToolUseBlock toolCall : pending.toolCalls()) {
+            expectedIds.add(toolCall.getId());
+            if (!decisionMap.containsKey(toolCall.getId())) {
+                throw new IllegalArgumentException("缺少工具调用决定: " + toolCall.getId());
+            }
+        }
+        if (!expectedIds.containsAll(decisionMap.keySet())) {
+            throw new IllegalArgumentException("提交了不属于当前确认请求的 toolCallId");
+        }
+
+        List<ConfirmResult> results = pending.toolCalls().stream()
+                .map(toolCall -> {
+                    ToolConfirmationDecision decision = decisionMap.get(toolCall.getId());
+                    List<PermissionRule> rules = decision.approved()
+                            && Boolean.TRUE.equals(decision.applyToolRule())
+                            ? List.of(new PermissionRule(
+                                    toolCall.getName(),
+                                    null,
+                                    PermissionBehavior.ALLOW,
+                                    "user-confirmed"))
+                            : List.of();
+                    return new ConfirmResult(
+                            decision.approved(),
+                            toolCall,
+                            rules,
+                            decision.approved() ? "approved by current user" : "denied by current user");
+                })
+                .toList();
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put(Msg.METADATA_CONFIRM_RESULTS, results);
+        metadata.put(Msg.METADATA_CONFIRM_REQUEST_REPLY_ID, pending.replyId());
+        Msg resume = Msg.builder()
+                .role(MsgRole.USER)
+                .textContent("用户已处理待确认的工具调用。")
+                .metadata(metadata)
+                .build();
+        return execute(agentId, List.of(resume), sessionId, userId);
+    }
+
+    private Flux<ChatStreamEvent> execute(
+            String agentId,
+            List<Msg> msgs,
+            String sessionId,
+            String userId) {
         return Flux.defer(() -> {
             long startedAt = System.currentTimeMillis();
-            // 先自己定下这次 run 的 id，再放进上下文（见 AgentTraceRegistry.attachRunId）。
-            //
-            // 为什么要"先定"而不是等链路跑完再回查：runId 是中间件在订阅那一刻现生成的，
-            // 翻译层拿不到它（详见 docs/develop/2026-09-21_chat-page-and-sse.md 的缺口表）。
-            // 而页面上「这条回答对应哪条链路」必须能点得动，所以反过来由这里定 id、中间件照用。
-            // 放在 defer 内生成：两次订阅是两个独立调用，各拿各的 id。
             String runId = TraceRunIdGenerator.next();
-            List<Msg> msgs = List.of(Msg.builder().role(MsgRole.USER).textContent(message).build());
             RuntimeContext ctx = RuntimeContext.builder()
                     .sessionId(sessionId)
                     .userId(userId)
                     .put(AgentTraceRegistry.RUN_ID_ATTR, runId)
-                    // 来源只影响观测页的筛选与展示，不参与任何业务判断（见 AgentTraceRegistry.SOURCE_ATTR）。
                     .put(AgentTraceRegistry.SOURCE_ATTR, AgentTraceRun.SOURCE_CONSOLE)
                     .build();
 
-            // 「这一轮有没有流过文本增量」——决定 AgentResultEvent 要不要兜底补发整段。
-            // 必须在 defer 内创建：放到方法级会让两次订阅共用同一个标志。
             AtomicBoolean streamedText = new AtomicBoolean(false);
-            // 收口状态由错误分支改写，done 帧在流末尾才读它，所以不能是局部 boolean。
             AtomicReference<String> status = new AtomicReference<>(ChatStreamEvent.STATUS_DONE);
-
-            // run= 放在最前面：这一轮的所有后续日志（中间件的 RUN_START / RUN_END）都带同一个 id，
-            // 排查时按它 grep 就能把"页面发的一次对话"和"链路里那一棵树"串起来。
-            log.info("[Chat] 开始 run={} agent={} session={} user={} messageLen={}",
-                    runId, agentId, sessionId, userId, message == null ? 0 : message.length());
+            log.info("[Chat] 开始 run={} agent={} session={} user={} messages={}",
+                    runId, agentId, sessionId, userId, msgs.size());
 
             Flux<ChatStreamEvent> body = agentManager.stream(agentId, msgs, ctx)
-                    // 泛型点心必须写在 handle 上：handle 的返回类型由 sink.next 的实参推断，
-                    // 而下面每个分支都在不同的 if 里 next，编译器推不出统一类型时会退回 Object，
-                    // 链上要求的是 Flux<ChatStreamEvent>，于是整条链在 concatWith 处报"无法转换"。
-                    // （这个错报在链条末端，不在 handle 这一行，容易找错地方。）
                     .<ChatStreamEvent>handle((event, sink) -> {
                         if (event instanceof TextBlockDeltaEvent td) {
                             String delta = td.getDelta();
@@ -157,11 +238,25 @@ public class ChatStreamService {
                                     ChatStreamEvent.TOOL_PHASE_END));
                             return;
                         }
+                        if (event instanceof RequireUserConfirmEvent confirm) {
+                            PendingConfirmation pending = confirmationStore.create(
+                                    agentId,
+                                    sessionId,
+                                    userId,
+                                    confirm.getReplyId(),
+                                    confirm.getToolCalls());
+                            status.set(ChatStreamEvent.STATUS_WAITING);
+                            sink.next(ChatStreamEvent.confirm(
+                                    pending.confirmationId(),
+                                    pending.replyId(),
+                                    confirmationTools(pending.toolCalls()),
+                                    pending.expiresAtMs()));
+                            return;
+                        }
                         if (event instanceof AgentResultEvent result) {
-                            // 兜底：不是所有模型 / 配置都会产生 TextBlockDelta（有的只在最后
-                            // 一次性给出全文）。只认 delta 的话，这类情况页面会一直空白到 done，
-                            // 看起来像「agent 没回话」。所以没流过增量时把整段结果补发一次。
-                            if (!streamedText.get() && result.getResult() != null) {
+                            if (!streamedText.get()
+                                    && !ChatStreamEvent.STATUS_WAITING.equals(status.get())
+                                    && result.getResult() != null) {
                                 String text = result.getResult().getTextContent();
                                 if (text != null && !text.isEmpty()) {
                                     streamedText.set(true);
@@ -169,40 +264,37 @@ public class ChatStreamService {
                                 }
                             }
                         }
-                        // 其余事件（推理 / 模型调用的边界事件、数据块等）在此刻意丢弃：
-                        // 页面上没有对应的展示位，转成帧只会让前端多写一堆没有出口的分支。
-                        // 它们并没有丢 —— 执行链路页照常记录，要排查去那边看。
                     })
-                    // 异常不往外抛，转成 error 帧后照常收口。理由与链路 SSE 刚好相反：
-                    // 那边把异常抛出去是为了让前端重连补齐；这里是「一问一答」，
-                    // 重连等于把 agent 再跑一遍（有副作用、要花 token），必须禁止。
                     .onErrorResume(err -> {
                         status.set(ChatStreamEvent.STATUS_ERROR);
                         String summary = err.getClass().getSimpleName()
                                 + (err.getMessage() == null ? "" : ": " + err.getMessage());
                         log.error("[Chat] 失败 run={} agent={} session={} err={}",
                                 runId, agentId, sessionId, summary, err);
-                        // 泛型必须写出来：lambda 里只有 Map 与 String，类型推断会给出
-                        // Flux<Object>，而链上要求的是 Flux<ChatStreamEvent>。
-                        return Flux.<ChatStreamEvent>just(ChatStreamEvent.error(summary));
+                        return Flux.just(ChatStreamEvent.error(summary));
                     })
-                    // 这里同样要把泛型写出来：defer 的 lambda 体只返回一个 just，
-                    // 推断不出元素类型就会得到 Flux<Object>，与链上要求的类型对不上。
-                    .concatWith(Flux.<ChatStreamEvent>defer(() -> {
+                    .concatWith(Flux.defer(() -> {
                         long elapsedMs = System.currentTimeMillis() - startedAt;
                         log.info("[Chat] 结束 run={} agent={} session={} status={} elapsedMs={}",
                                 runId, agentId, sessionId, status.get(), elapsedMs);
-                        return Flux.<ChatStreamEvent>just(ChatStreamEvent.done(status.get(), elapsedMs));
+                        return Flux.just(ChatStreamEvent.done(status.get(), elapsedMs));
                     }));
 
-            // 首帧先回执：前端拿它确认这次调用真的开始了，并记住生效的会话键。
-            // userId 也一并回执：它是"这次落在哪个用户分区"的唯一凭据，
-            // 请求没带时前端要能看到后端到底用了什么。
-            // runId 更是必须回执：它是页面上"跳去执行链路"那一步唯一的凭据，
-            // 而且必须与中间件记下的 runId 一致，否则点进去是一个 404 的详情页。
             return Flux.concat(
-                    Flux.just(ChatStreamEvent.run(agentId, sessionId, userId, runId, startedAt)), body);
+                    Flux.just(ChatStreamEvent.run(agentId, sessionId, userId, runId, startedAt)),
+                    body);
         });
+    }
+
+    private static List<Map<String, Object>> confirmationTools(List<ToolUseBlock> tools) {
+        return tools.stream().map(tool -> {
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("toolCallId", tool.getId());
+            view.put("name", tool.getName());
+            view.put("input", tool.getInput());
+            view.put("state", tool.getState() == null ? null : tool.getState().name());
+            return view;
+        }).toList();
     }
 
     /**

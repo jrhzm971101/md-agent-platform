@@ -4,6 +4,7 @@ import com.md.agentplatform.server.agent.AgentManager;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.event.AgentEvent;
 import io.agentscope.core.event.AgentResultEvent;
+import io.agentscope.core.event.RequireUserConfirmEvent;
 import io.agentscope.core.event.TextBlockDeltaEvent;
 import io.agentscope.core.event.ThinkingBlockDeltaEvent;
 import io.agentscope.core.event.ToolCallStartEvent;
@@ -11,10 +12,14 @@ import io.agentscope.core.event.ToolResultEndEvent;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.message.ToolResultState;
+import io.agentscope.core.message.ToolUseBlock;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -220,6 +225,71 @@ class ChatStreamServiceTest {
         assertEquals("k8s_check", frames.get(1).data().get("name"));
         assertEquals(ChatStreamEvent.TOOL_PHASE_START, frames.get(1).data().get("phase"));
         assertEquals(ChatStreamEvent.TOOL_PHASE_END, frames.get(2).data().get("phase"));
+    }
+
+    @Test
+    void confirmationEventBecomesConfirmFrameAndWaitingDone() {
+        ToolUseBlock toolCall = new ToolUseBlock(
+                "call-1", "delete_pod", Map.of("environment", "prod"));
+        ChatStreamService service = serviceWith(new RequireUserConfirmEvent(
+                "reply-1", List.of(toolCall)));
+
+        List<ChatStreamEvent> frames = service.chat(AGENT, "hi", "s-1", null)
+                .collectList()
+                .block();
+
+        assertEquals(List.of("run", "confirm", "done"), types(frames));
+        assertTrue(String.valueOf(frames.get(1).data().get("confirmationId")).startsWith("cfm-"));
+        assertEquals("reply-1", frames.get(1).data().get("replyId"));
+        assertEquals(ChatStreamEvent.STATUS_WAITING, frames.get(2).data().get("status"));
+    }
+
+    @Test
+    void confirmResumesWithServerStoredToolCallAndOriginalIdentity() {
+        ToolUseBlock toolCall = new ToolUseBlock(
+                "call-1", "delete_pod", Map.of("environment", "prod"));
+        AtomicInteger calls = new AtomicInteger();
+        AtomicReference<List<Msg>> resumeInput = new AtomicReference<>();
+        AgentManager manager = new AgentManager() {
+            @Override
+            public boolean exists(String name) {
+                return AGENT.equals(name);
+            }
+
+            @Override
+            public Flux<AgentEvent> stream(String name, List<Msg> msgs, RuntimeContext ctx) {
+                if (calls.incrementAndGet() == 1) {
+                    return Flux.just(new RequireUserConfirmEvent("reply-1", List.of(toolCall)));
+                }
+                resumeInput.set(msgs);
+                assertEquals("s-1", ctx.getSessionId());
+                assertEquals("console", ctx.getUserId());
+                return Flux.just(new TextBlockDeltaEvent("r2", "b2", "已拒绝"));
+            }
+        };
+        ChatStreamService service = new ChatStreamService(manager);
+        List<ChatStreamEvent> first = service.chat(AGENT, "hi", "s-1", null)
+                .collectList()
+                .block();
+        String confirmationId = String.valueOf(first.get(1).data().get("confirmationId"));
+
+        List<ChatStreamEvent> resumed = service.confirm(
+                AGENT,
+                confirmationId,
+                "s-1",
+                null,
+                List.of(new ToolConfirmationDecision("call-1", true, true)))
+                .collectList()
+                .block();
+
+        assertEquals(List.of("run", "delta", "done"), types(resumed));
+        Object confirmResults = resumeInput.get().get(0).getMetadata()
+                .get(Msg.METADATA_CONFIRM_RESULTS);
+        assertTrue(confirmResults instanceof List<?> list && list.size() == 1);
+        io.agentscope.core.event.ConfirmResult result =
+                (io.agentscope.core.event.ConfirmResult) ((List<?>) confirmResults).get(0);
+        assertTrue(result.isConfirmed());
+        assertEquals(1, result.getRules().size(), "始终允许应携带一条工具级 ALLOW 规则");
     }
 
     /** 思考增量与答案走不同的帧：页面上两者的展示位不同，混在一起就没法分开渲染。 */
