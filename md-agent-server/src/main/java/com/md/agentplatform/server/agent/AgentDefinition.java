@@ -1,6 +1,7 @@
 package com.md.agentplatform.server.agent;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.md.agentplatform.server.toolgroup.ToolGroupSpec;
 import io.agentscope.core.ReActAgent;
 import io.agentscope.harness.agent.HarnessAgent;
 import lombok.Data;
@@ -47,6 +48,20 @@ public class AgentDefinition {
 
     /** 工具 Spring bean 名列表。 */
     private List<String> tools = new ArrayList<>();
+
+    /** Agent 直接声明的工具 bean；工具组成员另见 {@link #toolGroups}。 */
+    private List<String> directTools = new ArrayList<>();
+
+    /**
+     * 该 Agent 绑定的工具组键列表。
+     *
+     * <p>工具组与 {@link #tools} 是两条并行能力入口。解析器会把启用组的成员并入
+     * {@link #tools}，因此同一个工具同时由直接声明和工具组提供时只注册一次。
+     */
+    private List<String> toolGroupKeys = new ArrayList<>();
+
+    /** 启用工具组的装配投影；由数据库绑定与成员关系解析得到。 */
+    private List<ToolGroupSpec> toolGroups = new ArrayList<>();
 
     /**
      * 历史 skills 目录（相对 workspace-root），仅为兼容旧 MD 定义保留。

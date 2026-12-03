@@ -17,7 +17,7 @@ package com.md.agentplatform.server.controlplane.store;
  */
 public enum ResourceType {
 
-    /** agent 定义（md_agent + 5 张关联表）。 */
+    /** agent 定义（md_agent + 6 张关联/绑定表）。 */
     AGENT,
 
     /** Prompt 正文（md_prompt）。 */

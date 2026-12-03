@@ -9,6 +9,7 @@ import com.md.agentplatform.server.controlplane.store.entity.AgentMemoryEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentRefEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentRuntimeEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentSubAgentEntity;
+import com.md.agentplatform.server.controlplane.store.entity.AgentToolGroupEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentWorkspaceEntity;
 import com.md.agentplatform.server.controlplane.store.entity.ChannelBindingEntity;
 import com.md.agentplatform.server.controlplane.store.entity.ChannelEntity;
@@ -18,6 +19,7 @@ import com.md.agentplatform.server.controlplane.store.entity.ModelEntity;
 import com.md.agentplatform.server.controlplane.store.entity.PromptEntity;
 import com.md.agentplatform.server.controlplane.store.entity.ResourceVersionEntity;
 import com.md.agentplatform.server.controlplane.store.entity.SkillMetaEntity;
+import com.md.agentplatform.server.controlplane.store.entity.ToolGroupEntity;
 import com.md.agentplatform.server.controlplane.store.entity.WorkflowEntity;
 import com.md.agentplatform.server.controlplane.store.entity.WorkflowNodeRefEntity;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentMapper;
@@ -25,6 +27,7 @@ import com.md.agentplatform.server.controlplane.store.mapper.AgentMemoryMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentRefMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentRuntimeMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentSubAgentMapper;
+import com.md.agentplatform.server.controlplane.store.mapper.AgentToolGroupMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentWorkspaceMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.ChannelBindingMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.ChannelMapper;
@@ -33,6 +36,7 @@ import com.md.agentplatform.server.controlplane.store.mapper.ModelMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.PromptMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.ResourceVersionMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.SkillMetaMapper;
+import com.md.agentplatform.server.controlplane.store.mapper.ToolGroupMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.WorkflowMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.WorkflowNodeRefMapper;
 import com.md.agentplatform.server.workflow.WorkflowNodeType;
@@ -48,6 +52,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -72,7 +77,7 @@ import java.util.function.Function;
  * 三种解法里：
  * <ul>
  *   <li>给每个可空列标 {@code updateStrategy = FieldStrategy.ALWAYS} ——
- *       要覆盖 6 张表几十个列，且"哪个列允许清空"变成散落在实体注解里的隐式约定；</li>
+ *       要覆盖 7 张表几十个列，且"哪个列允许清空"变成散落在实体注解里的隐式约定；</li>
  *   <li>拼 {@code LambdaUpdateWrapper} 逐列 {@code .set()} —— 每张表十几行，列名有两个维护点；</li>
  *   <li><b>事务内先删后插</b> —— 一行代码，语义是"提交什么就存什么"。</li>
  * </ul>
@@ -126,6 +131,8 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
     private final AgentMemoryMapper memoryMapper;
     private final AgentWorkspaceMapper workspaceMapper;
     private final AgentSubAgentMapper subAgentMapper;
+    private final AgentToolGroupMapper agentToolGroupMapper;
+    private final ToolGroupMapper toolGroupMapper;
     private final PromptMapper promptMapper;
     private final McpServerMapper mcpMapper;
     /** 模型表（md_model）：CRUD + 引用反查（见 {@link ModelMapper}）。 */
@@ -169,6 +176,7 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
     public MyBatisControlPlaneStore(AgentMapper agentMapper, AgentRefMapper refMapper,
                                     AgentRuntimeMapper runtimeMapper, AgentMemoryMapper memoryMapper,
                                     AgentWorkspaceMapper workspaceMapper, AgentSubAgentMapper subAgentMapper,
+                                    AgentToolGroupMapper agentToolGroupMapper, ToolGroupMapper toolGroupMapper,
                                     PromptMapper promptMapper, McpServerMapper mcpMapper,
                                     ModelMapper modelMapper,
                                     SkillMetaMapper skillMetaMapper, ResourceVersionMapper versionMapper,
@@ -183,6 +191,8 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
         this.memoryMapper = memoryMapper;
         this.workspaceMapper = workspaceMapper;
         this.subAgentMapper = subAgentMapper;
+        this.agentToolGroupMapper = agentToolGroupMapper;
+        this.toolGroupMapper = toolGroupMapper;
         this.promptMapper = promptMapper;
         this.mcpMapper = mcpMapper;
         this.modelMapper = modelMapper;
@@ -230,6 +240,7 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
         bundle.setMemory(memoryMapper.selectById(agentName));
         bundle.setWorkspace(workspaceMapper.selectById(agentName));
         bundle.setSubAgents(loadSubAgents(agentName));
+        bundle.setToolGroupKeys(loadToolGroupKeys(agentName));
         return bundle;
     }
 
@@ -253,6 +264,11 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
                 Wrappers.<AgentSubAgentEntity>lambdaQuery()
                         .orderByAsc(AgentSubAgentEntity::getAgentName)
                         .orderByAsc(AgentSubAgentEntity::getSortOrder)));
+        Map<String, List<String>> toolGroups = groupToolGroupKeys(agentToolGroupMapper.selectList(
+                Wrappers.<AgentToolGroupEntity>lambdaQuery()
+                        .orderByAsc(AgentToolGroupEntity::getAgentName)
+                        .orderByAsc(AgentToolGroupEntity::getSortOrder)
+                        .orderByAsc(AgentToolGroupEntity::getGroupKey)));
 
         List<AgentDefinitionBundle> bundles = new ArrayList<>(agents.size());
         for (AgentEntity agent : agents) {
@@ -264,6 +280,7 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
             bundle.setMemory(memories.get(name));
             bundle.setWorkspace(workspaces.get(name));
             bundle.setSubAgents(subAgents.getOrDefault(name, List.of()));
+            bundle.setToolGroupKeys(toolGroups.getOrDefault(name, List.of()));
             bundles.add(bundle);
         }
         log.debug("控制面加载 agent 定义束: {} 个", bundles.size());
@@ -279,6 +296,17 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
         return subAgentMapper.selectList(Wrappers.<AgentSubAgentEntity>lambdaQuery()
                 .eq(AgentSubAgentEntity::getAgentName, agentName)
                 .orderByAsc(AgentSubAgentEntity::getSortOrder));
+    }
+
+    /** 某个 Agent 绑定的工具组键，按页面保存顺序返回。 */
+    private List<String> loadToolGroupKeys(String agentName) {
+        return agentToolGroupMapper.selectList(Wrappers.<AgentToolGroupEntity>lambdaQuery()
+                        .eq(AgentToolGroupEntity::getAgentName, agentName)
+                        .orderByAsc(AgentToolGroupEntity::getSortOrder)
+                        .orderByAsc(AgentToolGroupEntity::getGroupKey))
+                .stream()
+                .map(AgentToolGroupEntity::getGroupKey)
+                .toList();
     }
 
     /**
@@ -304,6 +332,15 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
         Map<String, List<AgentSubAgentEntity>> grouped = new LinkedHashMap<>();
         for (AgentSubAgentEntity row : rows) {
             grouped.computeIfAbsent(row.getAgentName(), key -> new ArrayList<>(4)).add(row);
+        }
+        return grouped;
+    }
+
+    private static Map<String, List<String>> groupToolGroupKeys(List<AgentToolGroupEntity> rows) {
+        Map<String, List<String>> grouped = new LinkedHashMap<>();
+        for (AgentToolGroupEntity row : rows) {
+            grouped.computeIfAbsent(row.getAgentName(), ignored -> new ArrayList<>(4))
+                    .add(row.getGroupKey());
         }
         return grouped;
     }
@@ -382,6 +419,8 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
         }
         // 没有外键，删除顺序不影响正确性；先删子表只是为了让"父行已删、子行还在"的中间态窗口最短。
         subAgentMapper.deleteByAgentName(agentName);
+        agentToolGroupMapper.delete(Wrappers.<AgentToolGroupEntity>lambdaQuery()
+                .eq(AgentToolGroupEntity::getAgentName, agentName));
         workspaceMapper.deleteById(agentName);
         memoryMapper.deleteById(agentName);
         runtimeMapper.deleteById(agentName);
@@ -389,7 +428,7 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
         agentMapper.deleteById(agentName);
         // 版本快照一并删除，理由见 deleteVersionsOf。
         int snapshots = deleteVersionsOf(ResourceType.AGENT, agentName);
-        log.info("控制面删除 agent: {}（6 张表 + {} 份版本快照）", agentName, snapshots);
+        log.info("控制面删除 agent: {}（7 张表 + {} 份版本快照）", agentName, snapshots);
     }
 
     // ==================================================================================
@@ -401,7 +440,7 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
      *
      * <p>create / save / rollback 三条路径共用这一段，是刻意的：
      * 它们的差别只在"内容从哪来"（新建入参 / 编辑入参 / 旧快照），
-     * 而"这些内容怎么落成 6 张表的行"必须完全一致，否则三条路径会各自长出细微差异。
+     * 而"这些内容怎么落成 7 张表的行"必须完全一致，否则三条路径会各自长出细微差异。
      */
     private void replaceAgentRows(AgentDefinitionBundle bundle) {
         String agentName = bundle.agentName();
@@ -413,6 +452,7 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
         replaceRow(agentName, bundle.getMemory(), memoryMapper);
         replaceRow(agentName, bundle.getWorkspace(), workspaceMapper);
         replaceSubAgents(agentName, bundle.getSubAgents());
+        replaceToolGroups(agentName, bundle.getToolGroupKeys());
     }
 
     /**
@@ -452,6 +492,23 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
             }
             subAgentMapper.insert(sub);
             order++;
+        }
+    }
+
+    /** Agent 保存时整体替换工具组绑定；顺序即页面选择顺序。 */
+    private void replaceToolGroups(String agentName, List<String> groupKeys) {
+        agentToolGroupMapper.delete(Wrappers.<AgentToolGroupEntity>lambdaQuery()
+                .eq(AgentToolGroupEntity::getAgentName, agentName));
+        if (groupKeys == null || groupKeys.isEmpty()) {
+            return;
+        }
+        int order = 0;
+        for (String groupKey : groupKeys) {
+            AgentToolGroupEntity binding = new AgentToolGroupEntity();
+            binding.setAgentName(agentName);
+            binding.setGroupKey(groupKey);
+            binding.setSortOrder(order++);
+            agentToolGroupMapper.insert(binding);
         }
     }
 
@@ -533,6 +590,23 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
                 }
             }
         }
+
+        LinkedHashSet<String> toolGroupKeys = new LinkedHashSet<>();
+        for (String rawKey : nonNull(bundle.getToolGroupKeys())) {
+            if (isBlank(rawKey)) {
+                problems.add("工具组键不能为空");
+                continue;
+            }
+            String groupKey = rawKey.trim();
+            if (!toolGroupKeys.add(groupKey)) {
+                problems.add("工具组重复绑定: " + groupKey);
+                continue;
+            }
+            if (toolGroupMapper.selectById(groupKey) == null) {
+                problems.add("工具组不存在: " + groupKey);
+            }
+        }
+        bundle.setToolGroupKeys(new ArrayList<>(toolGroupKeys));
 
         Set<String> declared = new HashSet<>();
         for (AgentSubAgentEntity sub : nonNull(bundle.getSubAgents())) {
@@ -780,7 +854,7 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
     // ==================================================================================
 
     /**
-     * 新建四类资源主表的通用逻辑（agent 除外 —— 它的内容散在 6 张表，见 {@link #replaceAgentRows}）。
+     * 新建四类资源主表的通用逻辑（agent 除外 —— 它的内容散在 7 张表，见 {@link #replaceAgentRows}）。
      *
      * <p>泛型上界是 {@link GovernedRow}，因此这里的"初始化治理字段"与四张表是同一份代码，
      * 不存在"某张表忘了把 version 置 1"的可能。
@@ -1388,7 +1462,7 @@ public class MyBatisControlPlaneStore implements ControlPlaneStore {
     @Override
     public List<ResourceVersionInfo> listVersions(ResourceType type, String name) {
         // 刻意走 listVersionHeaders（只查 4 个投影列）：版本列表页不显示正文，
-        // 而 agent 的快照是 6 张表的整行 JSON，一次列表拖回几十上百 KB 纯属浪费。
+        // 而 agent 的快照是整束行 JSON，一次列表拖回几十上百 KB 纯属浪费。
         List<ResourceVersionEntity> rows = versionMapper.listVersionHeaders(type.name(), name);
         List<ResourceVersionInfo> versions = new ArrayList<>(rows.size());
         for (ResourceVersionEntity row : rows) {

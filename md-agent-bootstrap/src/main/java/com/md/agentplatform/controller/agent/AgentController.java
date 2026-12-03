@@ -313,7 +313,8 @@ public class AgentController {
     public record AgentRow(String agentName, String displayName, String agentType, String description, String category,
                            List<String> bizTags, String status, Integer version, Integer publishedVersion,
                            Long publishedAtMs, Boolean enabled, Long updatedAtMs,
-                           String promptKey, List<String> tools, List<String> middleware,
+                           String promptKey, List<String> tools, List<String> toolGroupKeys,
+                           List<String> middleware,
                            List<String> skillNames, List<String> mcpNames, List<String> subAgentNames,
                            boolean loaded) {
 
@@ -327,6 +328,7 @@ public class AgentController {
                     agent.getPublishedAtMs(), agent.getEnabled(), agent.getUpdatedAtMs(),
                     blankToNull(ref == null ? null : ref.getPromptKey()),
                     shrink(ref == null ? null : ref.getTools()),
+                    shrink(bundle.getToolGroupKeys()),
                     shrink(ref == null ? null : ref.getMiddleware()),
                     shrink(ref == null ? null : ref.getSkillNames()),
                     shrink(ref == null ? null : ref.getMcpNames()),

@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 一个 agent 的<b>全部内容行</b>：md_agent 主表 + 5 张关联表读出来的一束。
+ * 一个 agent 的<b>全部内容行</b>：md_agent 主表 + 6 张关联/绑定表读出来的一束。
  *
  * <h2>一、它同时服务于三件事</h2>
  * <ol>
@@ -24,7 +24,7 @@ import java.util.List;
  *       无参构造 + setter 还原（{@code @Data} 之外不要再加带参构造器）。</li>
  * </ol>
  *
- * <h2>二、四个关联对象<b>允许为 null</b>，这不是"没查出来"</h2>
+ * <h2>二、单行关联对象<b>允许为 null</b>，这不是"没查出来"</h2>
  * 「一个 REACT agent 没有 harness 工作区配置」是正确的业务状态，不是数据缺失。
  * 所以本束用 null 表达「这张表里没有这个 agent 的行」，Store 保存时也据此决定
  * 「删掉这张表的行」还是「写入新行」。判空处一律先问自己：这是"没有配置"还是"查漏了"？
@@ -50,6 +50,14 @@ public class AgentDefinitionBundle {
 
     /** md_agent_workspace：Harness 工作区与能力开关。 */
     private AgentWorkspaceEntity workspace;
+
+    /**
+     * md_agent_tool_group：Agent 绑定的工具组键，按绑定顺序保存。
+     *
+     * <p>工具组是 Agent 的能力配置，因此这里属于 AgentDefinitionBundle 的一部分，
+     * 与 md_agent_ref.tools 的直接工具声明并列；工具组页面不维护 Agent 绑定。
+     */
+    private List<String> toolGroupKeys = new ArrayList<>();
 
     /** md_agent_sub_agent：子 agent 声明，按 sort_order 升序。 */
     private List<AgentSubAgentEntity> subAgents = new ArrayList<>();

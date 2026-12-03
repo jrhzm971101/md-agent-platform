@@ -5,8 +5,6 @@ import io.agentscope.core.agent.Agent;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.event.AgentEvent;
 import io.agentscope.core.message.Msg;
-import io.agentscope.core.tool.Tool;
-import io.agentscope.core.tool.ToolParam;
 import io.agentscope.harness.agent.HarnessAgent;
 // 子 agent 执行形态的上下文键就定义在这里（CTX_FORCE_SYNC / CTX_FORCE_SYNC_TIMEOUT_SECONDS）。
 // 直接引用框架常量而不是抄字符串：抄一遍就多一个可能写错、且写错了不报错（只是静默不生效）的地方。
@@ -19,8 +17,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
-import java.lang.reflect.Method;
-import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +60,9 @@ public class AgentManager {
 
     @Autowired
     private ApplicationContext applicationContext;
+
+    @Autowired
+    private ToolCatalog toolCatalog;
 
     @Autowired
     private ConfigurableAgentBuilder configurableAgentBuilder;
@@ -273,28 +272,6 @@ public class AgentManager {
     // ==================== 工具元数据扫描 ====================
 
     public List<ToolMeta> listAvailableTools() {
-        List<ToolMeta> result = new ArrayList<>();
-        for (String beanName : applicationContext.getBeanDefinitionNames()) {
-            try {
-                Object bean = applicationContext.getBean(beanName);
-                for (Method m : bean.getClass().getMethods()) {
-                    Tool tool = m.getAnnotation(Tool.class);
-                    if (tool == null) {
-                        continue;
-                    }
-                    List<ToolMeta.ParamMeta> params = new ArrayList<>();
-                    for (Parameter p : m.getParameters()) {
-                        ToolParam tp = p.getAnnotation(ToolParam.class);
-                        params.add(new ToolMeta.ParamMeta(
-                                tp != null ? tp.name() : p.getName(),
-                                tp != null ? tp.description() : ""));
-                    }
-                    result.add(new ToolMeta(tool.name(), beanName, tool.description(), params));
-                }
-            } catch (Exception ignored) {
-                // 跳过无法实例化的 bean
-            }
-        }
-        return result;
+        return toolCatalog.list();
     }
 }

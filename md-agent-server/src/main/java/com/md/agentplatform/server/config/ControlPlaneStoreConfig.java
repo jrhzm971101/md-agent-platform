@@ -7,6 +7,7 @@ import com.md.agentplatform.server.controlplane.store.mapper.AgentMemoryMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentRefMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentRuntimeMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentSubAgentMapper;
+import com.md.agentplatform.server.controlplane.store.mapper.AgentToolGroupMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentWorkspaceMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.ChannelBindingMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.ChannelMapper;
@@ -15,6 +16,7 @@ import com.md.agentplatform.server.controlplane.store.mapper.ModelMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.PromptMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.ResourceVersionMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.SkillMetaMapper;
+import com.md.agentplatform.server.controlplane.store.mapper.ToolGroupMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.WorkflowMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.WorkflowNodeRefMapper;
 import com.md.agentplatform.server.workflow.WorkflowValidator;
@@ -235,6 +237,8 @@ public class ControlPlaneStoreConfig {
                                                AgentMemoryMapper memoryMapper,
                                                AgentWorkspaceMapper workspaceMapper,
                                                AgentSubAgentMapper subAgentMapper,
+                                               AgentToolGroupMapper agentToolGroupMapper,
+                                               ToolGroupMapper toolGroupMapper,
                                                PromptMapper promptMapper, McpServerMapper mcpMapper,
                                                ModelMapper modelMapper,
                                                SkillMetaMapper skillMetaMapper,
@@ -246,7 +250,8 @@ public class ControlPlaneStoreConfig {
                                                WorkflowValidator workflowValidator,
                                                AgentSkillRepository controlPlaneSkillRepository) {
         return new MyBatisControlPlaneStore(agentMapper, refMapper, runtimeMapper, memoryMapper,
-                workspaceMapper, subAgentMapper, promptMapper, mcpMapper, modelMapper, skillMetaMapper,
+                workspaceMapper, subAgentMapper, agentToolGroupMapper, toolGroupMapper,
+                promptMapper, mcpMapper, modelMapper, skillMetaMapper,
                 versionMapper,
                 controlPlaneSkillRepository, channelMapper, channelBindingMapper,
                 workflowMapper, workflowNodeRefMapper, workflowValidator);

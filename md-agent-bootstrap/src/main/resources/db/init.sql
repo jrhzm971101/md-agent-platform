@@ -10,10 +10,11 @@
 --   2) 执行本脚本：
 --        mysql -h <host> -P <port> -u <user> -p md-agent-platform < init.sql
 --
--- 包含 26 张业务表：
+-- 包含 29 张业务表：
 --   控制面 11 张  md_agent / md_agent_ref / md_agent_runtime / md_agent_memory /
 --                 md_agent_workspace / md_agent_sub_agent / md_prompt / md_mcp_server /
 --                 md_skill_meta / md_resource_version / md_model
+--   工具组 3 张  md_tool_group / md_tool_group_member / md_agent_tool_group
 --   渠道    3 张  md_channel / md_channel_binding / md_gateway
 --   链路    2 张  md_agent_run / md_agent_run_event
 --   工作流  4 张  md_workflow / md_workflow_node_ref / md_workflow_run / md_workflow_run_node
@@ -124,6 +125,50 @@ CREATE TABLE IF NOT EXISTS `md_agent_ref`
     PRIMARY KEY (`agent_name`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='控制面：Agent 引用（这个 agent 用了谁）';
+
+-- ---------- 2.1 工具组：跨 Agent 复用的工具集合 ----------
+-- Agent 仍可直接在 md_agent_ref.tools 声明单个工具；工具组是另一条并行入口。
+-- 装配时两处取并集并去重，所以同一个工具既直接声明、又属于某个已绑定工具组不会报错。
+CREATE TABLE IF NOT EXISTS `md_tool_group`
+(
+    `group_key`     VARCHAR(128) NOT NULL COMMENT '稳定引用键，也是页面路由与删除保护使用的键；创建后不可改名',
+    `display_name`  VARCHAR(255) NOT NULL COMMENT '展示名',
+    `description`   VARCHAR(1024)         DEFAULT NULL COMMENT '用途与能力边界说明',
+    `skill_name`    VARCHAR(128) NOT NULL COMMENT '激活本组工具的 SkillToolGroup 技能名',
+    `enabled`       TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '停用后绑定它的 Agent 不会装配组内工具',
+    `created_at_ms` BIGINT       NOT NULL COMMENT '创建时刻（epoch millis）',
+    `updated_at_ms` BIGINT       NOT NULL COMMENT '最后修改时刻（epoch millis）',
+    `created_by`    VARCHAR(64)           DEFAULT NULL COMMENT '创建人',
+    `updated_by`    VARCHAR(64)           DEFAULT NULL COMMENT '最后修改人',
+    PRIMARY KEY (`group_key`),
+    KEY `idx_updated` (`updated_at_ms`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='Agent 授权：可复用工具组';
+
+-- 工具组成员存 Spring bean 名，与 md_agent_ref.tools 使用同一身份口径。
+-- 运行时 @Tool 名只用于模型展示，不能作为 Bean 解析键。
+CREATE TABLE IF NOT EXISTS `md_tool_group_member`
+(
+    `id`              BIGINT       NOT NULL AUTO_INCREMENT,
+    `group_key`       VARCHAR(128) NOT NULL COMMENT '所属工具组',
+    `tool_bean_name`  VARCHAR(255) NOT NULL COMMENT 'Spring 工具 bean 名；与 md_agent_ref.tools 同口径',
+    `sort_order`      INT          NOT NULL DEFAULT 0 COMMENT '页面与快照中的展示顺序',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_group_tool` (`group_key`, `tool_bean_name`),
+    KEY `idx_group_order` (`group_key`, `sort_order`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='Agent 授权：工具组成员';
+
+-- Agent 与工具组的绑定。这里与 md_agent_ref.tools 不互斥。
+CREATE TABLE IF NOT EXISTS `md_agent_tool_group`
+(
+    `agent_name` VARCHAR(128) NOT NULL COMMENT '绑定方 Agent',
+    `group_key`  VARCHAR(128) NOT NULL COMMENT '被绑定的工具组',
+    `sort_order` INT          NOT NULL DEFAULT 0 COMMENT '页面展示顺序',
+    PRIMARY KEY (`agent_name`, `group_key`),
+    KEY `idx_group` (`group_key`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='Agent 授权：Agent 与工具组多对多绑定';
 
 -- ---------- 3. agent 运行时表：通用旋钮 + 模型 ----------
 -- 覆盖 ReActAgent.Builder 与 HarnessAgent.Builder 的「共有部分」。

@@ -7,6 +7,7 @@ import com.md.agentplatform.server.controlplane.store.entity.AgentMemoryEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentRefEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentRuntimeEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentSubAgentEntity;
+import com.md.agentplatform.server.controlplane.store.entity.AgentToolGroupEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentWorkspaceEntity;
 import com.md.agentplatform.server.controlplane.store.entity.ChannelBindingEntity;
 import com.md.agentplatform.server.controlplane.store.entity.ChannelEntity;
@@ -15,11 +16,13 @@ import com.md.agentplatform.server.controlplane.store.entity.McpServerEntity;
 import com.md.agentplatform.server.controlplane.store.entity.ModelEntity;
 import com.md.agentplatform.server.controlplane.store.entity.PromptEntity;
 import com.md.agentplatform.server.controlplane.store.entity.SkillMetaEntity;
+import com.md.agentplatform.server.controlplane.store.entity.ToolGroupEntity;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentMemoryMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentRefMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentRuntimeMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentSubAgentMapper;
+import com.md.agentplatform.server.controlplane.store.mapper.AgentToolGroupMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.AgentWorkspaceMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.ChannelBindingMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.ChannelMapper;
@@ -28,6 +31,7 @@ import com.md.agentplatform.server.controlplane.store.mapper.ModelMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.PromptMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.ResourceVersionMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.SkillMetaMapper;
+import com.md.agentplatform.server.controlplane.store.mapper.ToolGroupMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.WorkflowMapper;
 import com.md.agentplatform.server.controlplane.store.mapper.WorkflowNodeRefMapper;
 import com.md.agentplatform.server.workflow.WorkflowValidator;
@@ -144,6 +148,8 @@ class MyBatisControlPlaneStoreIT {
                 sqlSession.getMapper(AgentMemoryMapper.class),
                 sqlSession.getMapper(AgentWorkspaceMapper.class),
                 sqlSession.getMapper(AgentSubAgentMapper.class),
+                sqlSession.getMapper(AgentToolGroupMapper.class),
+                sqlSession.getMapper(ToolGroupMapper.class),
                 sqlSession.getMapper(PromptMapper.class),
                 sqlSession.getMapper(McpServerMapper.class),
                 sqlSession.getMapper(ModelMapper.class),
@@ -944,7 +950,11 @@ class MyBatisControlPlaneStoreIT {
     private static void applySchema() throws Exception {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
-            for (String script : List.of("control-plane-schema.sql", "channel-schema.sql", "workflow-schema.sql")) {
+            for (String script : List.of(
+                    "control-plane-schema.sql",
+                    "channel-schema.sql",
+                    "workflow-schema.sql",
+                    "tool-group-schema-upgrade-2026-12-03.sql")) {
                 Path schema = Path.of("..", "md-agent-bootstrap", "src", "main", "resources", "db",
                         script).toAbsolutePath().normalize();
                 assertTrue(Files.exists(schema), "找不到建表脚本，期望路径: " + schema);
@@ -979,6 +989,8 @@ class MyBatisControlPlaneStoreIT {
         configuration.addMapper(AgentMemoryMapper.class);
         configuration.addMapper(AgentWorkspaceMapper.class);
         configuration.addMapper(AgentSubAgentMapper.class);
+        configuration.addMapper(AgentToolGroupMapper.class);
+        configuration.addMapper(ToolGroupMapper.class);
         configuration.addMapper(PromptMapper.class);
         configuration.addMapper(McpServerMapper.class);
         configuration.addMapper(ModelMapper.class);

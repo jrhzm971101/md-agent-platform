@@ -12,7 +12,7 @@ import lombok.Setter;
  * <h2>snapshot_json 为什么是 String 而不是 Map</h2>
  * 快照的内容结构<b>随资源类型而变</b>：
  * <ul>
- *   <li>AGENT = 主表 + 5 张关联表拼出来的复合对象（含 subAgents 数组）；</li>
+ *   <li>AGENT = 主表 + 6 张关联/绑定表拼出来的复合对象；</li>
  *   <li>SKILL = 官方表内容（正文 + 附属文件）+ 本表治理元数据。</li>
  * </ul>
  * 若把它声明成 {@code Map<String, Object>}（即让 MyBatis 去做 JSON 反序列化），

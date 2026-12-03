@@ -4,6 +4,7 @@ import com.md.agentplatform.server.agent.middleware.AgentRunTraceMiddleware;
 import com.md.agentplatform.server.config.AgentPlatformProperties;
 import com.md.agentplatform.server.model.DbModelFactory;
 import com.md.agentplatform.server.trace.AgentTraceRun;
+import com.md.agentplatform.server.toolgroup.ToolGroupSpec;
 import io.agentscope.core.ReActAgent;
 import io.agentscope.core.agent.Agent;
 import io.agentscope.core.middleware.MiddlewareBase;
@@ -41,6 +42,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -89,6 +91,10 @@ public class ConfigurableAgentBuilder {
      */
     @Autowired
     private AgentRunTraceMiddleware runTraceMiddleware;
+
+    /** 工具目录：把工具组成员从 Spring bean 名映射成模型侧 @Tool 名。 */
+    @Autowired
+    private ToolCatalog toolCatalog;
 
     /** MCP 工厂：按名从控制面表（{@code md_mcp_server}）解析端点并建链。 */
     @Autowired
@@ -913,7 +919,57 @@ public class ConfigurableAgentBuilder {
             toolkit.registerTool(getBean(name, Object.class));
         }
         registerMcpClients(toolkit, resolveMcpBindings(def));
+        registerSkillToolGroups(toolkit, def);
         return toolkit;
+    }
+
+    /**
+     * 注册 SkillToolGroup。
+     *
+     * <p>组内工具先按普通工具注册到 Toolkit，再归入对应的 SkillToolGroup；
+     * 组默认 inactive，框架在加载 {@code activateOnSkill} 指定的技能后激活整组。
+     *
+     * <p>如果同一个工具也被 Agent 直接声明，这里不把它加入组：直接声明表示"始终可用"，
+     * 不能让 Skill 激活状态反过来控制它。两条绑定的并集仍成立，只是显式直接绑定的优先级更高。
+     */
+    void registerSkillToolGroups(Toolkit toolkit, AgentDefinition def) {
+        if (def.getToolGroups().isEmpty()) {
+            return;
+        }
+        Map<String, ToolMeta> catalog = toolCatalog.byBeanName();
+        Set<String> directBeans = new HashSet<>(def.getDirectTools());
+        for (ToolGroupSpec group : def.getToolGroups()) {
+            if (notBlank(group.skillName())) {
+                LinkedHashSet<String> runtimeToolNames = new LinkedHashSet<>();
+                for (String beanName : group.toolBeanNames()) {
+                    if (directBeans.contains(beanName)) {
+                        continue;
+                    }
+                    ToolMeta meta = catalog.get(beanName);
+                    if (meta != null) {
+                        runtimeToolNames.add(meta.name());
+                    }
+                }
+                if (runtimeToolNames.isEmpty()) {
+                    log.warn("[Agent] {} 的工具组 {} 没有可动态激活的成员（成员可能全部被直接绑定覆盖）",
+                            def.getName(), group.groupKey());
+                    continue;
+                }
+                String description = notBlank(group.description())
+                        ? group.description()
+                        : group.displayName();
+                toolkit.createSkillToolGroup(
+                        group.groupKey(),
+                        description,
+                        false,
+                        group.skillName());
+                for (String toolName : runtimeToolNames) {
+                    toolkit.addToolToGroup(group.groupKey(), toolName);
+                }
+                log.info("[Agent] {} 注册 SkillToolGroup: group={}, skill={}, tools={}",
+                        def.getName(), group.groupKey(), group.skillName(), runtimeToolNames);
+            }
+        }
     }
 
     /**

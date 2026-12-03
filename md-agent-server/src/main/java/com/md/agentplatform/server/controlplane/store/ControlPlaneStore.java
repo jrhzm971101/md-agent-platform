@@ -25,7 +25,7 @@ import java.util.Map;
  * 每个 <b>写</b> 方法都标了 {@code @Transactional}（本项目首个事务点，改造前全项目 0 处）。
  * 之所以必须成对落库而不是逐个方法各自提交：
  * <ul>
- *   <li><b>agent</b> 一个逻辑对象散在 6 张表里，保存是"整体替换"；
+ *   <li><b>agent</b> 一个逻辑对象散在 7 张表里，保存是"整体替换"；
  *       中途失败若已提交，会留下"主表说自己是 v5，关联表还是 v4 的内容"这种无法自证的脏数据；</li>
  *   <li><b>发布</b>要同时改主表状态 + 落快照，只有一半成功的话，
  *       快照表里会多出一条"从未发布过的版本"，回滚时按它还原会得到一个不存在过的状态；</li>
@@ -47,7 +47,7 @@ import java.util.Map;
  * 需要把原因原样带回页面。
  *
  * <h2>四、读方法只返回"行"，不返回装配好的定义</h2>
- * {@code md_agent} 六张表 → {@code AgentDefinition} 的转换只发生在
+ * {@code md_agent} 行束 → {@code AgentDefinition} 的转换只发生在
  * {@code AgentDefinitionResolver} 一处（{@code AgentEntity} 的类注释已说明理由）。
  * 本接口因此只提供 {@link #loadAgentBundle} 这种"行束"读法。
  *
@@ -69,7 +69,7 @@ public interface ControlPlaneStore {
      * 全部 agent 的主表行，最近修改的在前。
      *
      * <p>只查主表：列表页显示的类型 / 状态 / 版本 / 启用都在主表上，
-     * 不为了列表去 join 5 张关联表（14 个 agent 就是 70 次多余查询）。
+     * 不为了列表去 join 6 张关联/绑定表。
      */
     List<AgentEntity> listAgents();
 
@@ -77,7 +77,7 @@ public interface ControlPlaneStore {
     AgentEntity findAgent(String agentName);
 
     /**
-     * 一个 agent 的完整内容行束（主表 + 5 张关联表），供装配期拼 {@code AgentDefinition}。
+     * 一个 agent 的完整内容行束（主表 + 6 张关联/绑定表），供装配期拼 {@code AgentDefinition}。
      *
      * @return 不存在时返回 null；存在但某些关联表没行时，对应字段为 null（语义见
      *         {@link AgentDefinitionBundle}）
@@ -118,7 +118,7 @@ public interface ControlPlaneStore {
     boolean saveAgent(AgentDefinitionBundle bundle, String operator);
 
     /**
-     * 物理删除 agent 的 6 张表数据（无级联、无软删，与 trace 表风格一致）。
+     * 物理删除 agent 的 7 张表数据（无级联、无软删，与 trace 表风格一致）。
      *
      * <p><b>不做引用保护</b>：调用方必须先查 {@link #findReferencingAgents}。
      * 这里不再阻止一次 —— 一个方法只承担一个职责，保护策略留给控制层，

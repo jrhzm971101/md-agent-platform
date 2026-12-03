@@ -9,12 +9,15 @@ import com.md.agentplatform.server.controlplane.store.entity.AgentRuntimeEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentSubAgentEntity;
 import com.md.agentplatform.server.controlplane.store.entity.AgentWorkspaceEntity;
 import com.md.agentplatform.server.controlplane.store.entity.PromptEntity;
+import com.md.agentplatform.server.toolgroup.ToolGroupAdminService;
+import com.md.agentplatform.server.toolgroup.ToolGroupRuntimeConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -22,7 +25,7 @@ import java.util.List;
  *
  * <h2>一、它在链路里的位置</h2>
  * <pre>
- *   ControlPlaneStore.loadAgentBundle()   6 张表的行（Row）
+ *   ControlPlaneStore.loadAgentBundle()   Agent 行束（含工具组绑定）
  *              ↓  本类：唯一转换
  *   AgentDefinition                        装配输入（typed 字段）
  *              ↓  ConfigurableAgentBuilder
@@ -56,6 +59,9 @@ public class AgentDefinitionResolver {
 
     @Autowired
     private ControlPlaneStore store;
+
+    @Autowired
+    private ToolGroupAdminService toolGroupService;
 
     /**
      * 全部<b>可装配</b>的定义（已剔除停用项）。
@@ -96,6 +102,7 @@ public class AgentDefinitionResolver {
         def.setDescription(agent.getDescription());
 
         applyRef(def, bundle.getRef());
+        applyToolGroups(def, bundle.getToolGroupKeys());
         applyPrompt(def);
         applyRuntime(def, bundle.getRuntime());
         applyMemory(def, bundle.getMemory());
@@ -113,6 +120,7 @@ public class AgentDefinitionResolver {
         }
         def.setPromptKey(ref.getPromptKey());
         def.setTools(copyOf(ref.getTools()));
+        def.setDirectTools(copyOf(ref.getTools()));
         def.setMiddleware(copyOf(ref.getMiddleware()));
         def.setSkillNames(copyOf(ref.getSkillNames()));
         def.setMcpNames(copyOf(ref.getMcpNames()));
@@ -120,6 +128,31 @@ public class AgentDefinitionResolver {
         // 框架侧的 knowledge(Knowledge) / knowledges(List) 已被标记为废弃待删
         // （编译期 deprecation 告警可证），现在接线等于依赖一个即将消失的 API。
         // 列先留着（表结构与 Nacos 对齐、便于将来框架给出替代接口时直接启用），但不做假接线。
+    }
+
+    /**
+     * 工具组 → 有效工具并集。
+     *
+     * <p>直接工具先进入集合，再追加启用工具组的成员；重复 bean 只保留第一次。
+     * 保留直接工具优先，是为了不改变存量 Agent 的工具注册顺序。
+     */
+    private void applyToolGroups(AgentDefinition def, List<String> boundGroupKeys) {
+        ToolGroupRuntimeConfig groups = toolGroupService.runtimeConfig(def.getName(), boundGroupKeys);
+        def.setToolGroupKeys(groups.groups().stream().map(group -> group.groupKey()).toList());
+        def.setToolGroups(groups.groups());
+        if (groups.toolBeanNames().isEmpty()) {
+            return;
+        }
+        int directCount = def.getDirectTools().size();
+        LinkedHashSet<String> effective = new LinkedHashSet<>(def.getTools());
+        effective.addAll(groups.toolBeanNames());
+        LinkedHashSet<String> skills = new LinkedHashSet<>(def.getSkillNames());
+        skills.addAll(groups.skillNames());
+        def.setTools(new ArrayList<>(effective));
+        def.setSkillNames(new ArrayList<>(skills));
+        log.info("[Agent] {} 直接工具 {} 个，工具组 {}，合并后有效工具 {} 个",
+                def.getName(), directCount,
+                def.getToolGroupKeys(), def.getTools().size());
     }
 
     /**
